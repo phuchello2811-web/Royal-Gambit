@@ -37,7 +37,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Cinzel:wght@600;700&family=Cinzel+Decorative:wght@700;900&display=swap">
-  <link rel="stylesheet" href="style.css?v=103">
+  <link rel="stylesheet" href="style.css?v=104">
   <link rel="stylesheet" href="lang/rtl.css?v=1">
 </head>
 <body data-mode="play" data-board="green" data-pieces="default">
@@ -1130,76 +1130,150 @@
 
       <div id="contestListView">
         <div id="contestAdminBox" class="contest-create" hidden>
-          <button id="contestNewBtn" type="button" class="primary"><svg class="ic"><use href="#i-plus"/></svg>Tạo contest (Admin)</button>
-          <form id="contestForm" class="contest-form" hidden>
-            <b id="cFormTitle" class="cf-title">Tạo contest mới</b>
-            <label>Tên contest
-              <input id="cName" maxlength="60" autocomplete="off" required>
-            </label>
-            <label>Mô tả (không bắt buộc)
-              <input id="cDesc" maxlength="200" autocomplete="off">
-            </label>
-            <div class="field-row">
+          <button id="contestNewBtn" type="button" class="cf-new">
+            <span class="cf-new-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></span>
+            <span class="cf-new-t"><b>Tạo contest mới</b><small>Arena hoặc hệ Thuỵ Sĩ · gắn nhãn Official, cấp phường, cấp thành phố</small></span>
+            <span class="cf-new-badge">ADMIN</span>
+          </button>
+          <form id="contestForm" class="contest-form cf" hidden>
+            <div class="cf-head">
+              <span class="cf-emblem" aria-hidden="true">
+                <svg viewBox="0 0 48 48"><defs><linearGradient id="cfCup" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe08a"/><stop offset="1" stop-color="#d99a1e"/></linearGradient></defs>
+                  <path d="M15 8h18v10a9 9 0 0 1-18 0z" fill="url(#cfCup)"/><path d="M15 11H9a6 6 0 0 0 7 8M33 11h6a6 6 0 0 1-7 8" fill="none" stroke="#f5c03d" stroke-width="2.4" stroke-linecap="round"/>
+                  <path d="M21 27h6v6h-6z" fill="#d99a1e"/><rect x="15" y="33" width="18" height="6" rx="2" fill="#f5c03d"/><path d="M24 12l1.6 3.3 3.6.5-2.6 2.5.6 3.6-3.2-1.7-3.2 1.7.6-3.6-2.6-2.5 3.6-.5z" fill="#fff8e1"/></svg>
+              </span>
+              <div class="cf-head-t">
+                <b id="cFormTitle" class="cf-title">Tạo contest mới</b>
+                <small>Thiết lập giải đấu, người chơi đăng ký trước giờ bắt đầu</small>
+              </div>
+              <button id="cClose" type="button" class="icon-btn cf-x" title="Đóng"><svg class="ic"><use href="#i-close"/></svg></button>
+            </div>
+
+            <div id="cPreview" class="cf-preview" aria-live="polite"></div>
+
+            <section class="cf-sec">
+              <h4><svg class="ic"><use href="#i-edit"/></svg>Thông tin</h4>
+              <label>Tên contest
+                <input id="cName" maxlength="60" minlength="3" autocomplete="off" required placeholder="VD: Giải cờ nhanh học sinh tháng 12">
+              </label>
+              <label><span>Mô tả <span class="cf-opt">· không bắt buộc</span></span>
+                <textarea id="cDesc" maxlength="200" rows="2" autocomplete="off" placeholder="Giải thưởng, đối tượng, lưu ý cho người chơi…"></textarea>
+              </label>
+            </section>
+
+            <section class="cf-sec">
+              <h4><svg class="ic"><use href="#i-shield"/></svg>Nhãn contest</h4>
+              <select id="cLabel" class="cf-src" tabindex="-1" aria-hidden="true">
+                <option value="">Không gắn nhãn</option>
+                <option value="official">OFFICIAL</option>
+                <option value="ward">CẤP PHƯỜNG</option>
+                <option value="city">CẤP THÀNH PHỐ</option>
+              </select>
+              <div class="cf-pick cf-labels" data-for="cLabel" role="radiogroup" aria-label="Nhãn contest">
+                <button type="button" data-v="" class="cf-card lb-none">
+                  <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-dasharray="4 4"/><path d="M14 20h12" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+                  <b>Không nhãn</b><small>Giải giao lưu</small>
+                </button>
+                <button type="button" data-v="official" class="cf-card lb-official">
+                  <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M13 4h14l-3 9h-8z" fill="#c0392b"/><path d="M16 4h8l-2 9h-4z" fill="#e74c3c"/><circle cx="20" cy="24" r="11" fill="#f5c03d" stroke="#ffe08a" stroke-width="1.6"/><path d="M20 17.5l2 4.1 4.5.6-3.3 3.1.8 4.5-4-2.2-4 2.2.8-4.5-3.3-3.1 4.5-.6z" fill="#fff8e1"/></svg>
+                  <b>OFFICIAL</b><small>Giải chính thức</small>
+                </button>
+                <button type="button" data-v="ward" class="cf-card lb-ward">
+                  <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 4l13 5v10c0 8-5.6 14-13 17C12.6 33 7 27 7 19V9z" fill="#2e7d32" stroke="#8fd694" stroke-width="1.6"/><path d="M13 21l7-6 7 6v7h-4.5v-4.5h-5V28H13z" fill="#c8f0cb"/></svg>
+                  <b>CẤP PHƯỜNG</b><small>Giải trong phường</small>
+                </button>
+                <button type="button" data-v="city" class="cf-card lb-city">
+                  <svg viewBox="0 0 40 40" aria-hidden="true"><rect x="5" y="16" width="9" height="19" rx="1.5" fill="#1e63c9"/><rect x="15.5" y="6" width="10" height="29" rx="1.5" fill="#4f94ff"/><rect x="27" y="12" width="8" height="23" rx="1.5" fill="#1e63c9"/><path d="M18.5 10h4M18.5 15h4M18.5 20h4M18.5 25h4M8 20h3M8 25h3M29.5 16h3M29.5 21h3M29.5 26h3" stroke="#cfe3ff" stroke-width="2" stroke-linecap="round"/><path d="M3 35h34" stroke="#8cc0ff" stroke-width="2" stroke-linecap="round"/></svg>
+                  <b>CẤP THÀNH PHỐ</b><small>Giải toàn thành phố</small>
+                </button>
+              </div>
+            </section>
+
+            <section class="cf-sec">
+              <h4><svg class="ic"><use href="#i-swords"/></svg>Thể thức</h4>
+              <select id="cFormat" class="cf-src" tabindex="-1" aria-hidden="true">
+                <option value="arena" selected>Đấu trường (Arena)</option>
+                <option value="swiss">Hệ Thuỵ Sĩ (Swiss)</option>
+              </select>
+              <div class="cf-pick cf-formats" data-for="cFormat" role="radiogroup" aria-label="Thể thức">
+                <button type="button" data-v="arena" class="cf-card cf-fmt">
+                  <svg viewBox="0 0 64 44" aria-hidden="true"><path d="M8 38L30 10M30 10l-6 1M30 10l-1 6" stroke="#9ad06b" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M56 38L34 10M34 10l6 1M34 10l1 6" stroke="#9ad06b" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 35l6 6M59 35l-6 6" stroke="#f5c03d" stroke-width="3.4" stroke-linecap="round"/><path d="M32 22l-3 7h4l-2 7 7-10h-4l2-4z" fill="#f5c03d"/></svg>
+                  <span><b>Đấu trường</b><small>Arena · xong ván là ghép ngay ván mới, chơi càng nhiều càng nhiều điểm</small></span>
+                </button>
+                <button type="button" data-v="swiss" class="cf-card cf-fmt">
+                  <svg viewBox="0 0 64 44" aria-hidden="true"><g fill="#8cc0ff"><rect x="4" y="5" width="14" height="7" rx="2"/><rect x="4" y="18" width="14" height="7" rx="2"/><rect x="4" y="31" width="14" height="7" rx="2" opacity=".55"/><rect x="25" y="11" width="14" height="7" rx="2"/><rect x="25" y="25" width="14" height="7" rx="2"/></g><rect x="46" y="18" width="14" height="7" rx="2" fill="#f5c03d"/><path d="M18 8.5h3.5v6H25M18 21.5h3.5v-7M18 34.5h3.5v-6H25M39 14.5h3.5v7H46M39 28.5h3.5v-7" stroke="#8cc0ff" stroke-width="1.8" fill="none"/></svg>
+                  <span><b>Hệ Thuỵ Sĩ</b><small>Swiss · chia vòng, mỗi vòng gặp người ngang điểm, không gặp lại</small></span>
+                </button>
+              </div>
+              <div id="cRoundsBox" class="cf-row-opt" hidden>
+                <span class="cf-row-l"><svg class="ic"><use href="#i-route"/></svg><span><b>Số vòng</b><small>2–15 vòng</small></span></span>
+                <span class="cf-stepper">
+                  <button type="button" data-step="-1" aria-label="Bớt một vòng">−</button>
+                  <input id="cRounds" type="number" min="2" max="15" value="5" inputmode="numeric" aria-label="Số vòng">
+                  <button type="button" data-step="1" aria-label="Thêm một vòng">+</button>
+                </span>
+              </div>
+              <label id="cStreakBox" class="cf-row-opt cf-toggle">
+                <span class="cf-row-l"><svg class="ic flame"><use href="#i-flame"/></svg><span><b>Thưởng chuỗi thắng</b><small>Từ ván thắng thứ 3 liên tiếp, mỗi ván thắng được +4 thay vì +2</small></span></span>
+                <input id="cStreak" type="checkbox"><i class="cf-switch" aria-hidden="true"></i>
+              </label>
+            </section>
+
+            <section class="cf-sec">
+              <h4><svg class="ic"><use href="#i-stopwatch"/></svg>Thời gian mỗi ván</h4>
+              <select id="cTc" class="cf-src" tabindex="-1" aria-hidden="true">
+                <option value="60+0">1 phút (Bullet)</option>
+                <option value="180+2">3 phút + 2 giây (Blitz)</option>
+                <option value="300+0">5 phút (Blitz)</option>
+                <option value="600+0" selected>10 phút (Rapid)</option>
+                <option value="900+10">15 phút + 10 giây (Rapid)</option>
+              </select>
+              <div class="cf-pick cf-tcs" data-for="cTc" role="radiogroup" aria-label="Thời gian mỗi ván">
+                <button type="button" data-v="60+0" class="cf-chip tc-bullet"><svg class="ic"><use href="#i-bullet"/></svg><b>1+0</b><small>Bullet</small></button>
+                <button type="button" data-v="180+2" class="cf-chip tc-blitz"><svg class="ic"><use href="#i-bolt"/></svg><b>3+2</b><small>Blitz</small></button>
+                <button type="button" data-v="300+0" class="cf-chip tc-blitz"><svg class="ic"><use href="#i-bolt"/></svg><b>5+0</b><small>Blitz</small></button>
+                <button type="button" data-v="600+0" class="cf-chip tc-rapid"><svg class="ic"><use href="#i-stopwatch"/></svg><b>10+0</b><small>Rapid</small></button>
+                <button type="button" data-v="900+10" class="cf-chip tc-rapid"><svg class="ic"><use href="#i-stopwatch"/></svg><b>15+10</b><small>Rapid</small></button>
+              </div>
+            </section>
+
+            <section class="cf-sec">
+              <h4><svg class="ic"><use href="#i-calendar"/></svg>Lịch thi đấu</h4>
               <label>Bắt đầu lúc
                 <input id="cStart" type="datetime-local" required>
               </label>
-              <label>Thời lượng
-                <select id="cDur">
-                  <option value="30">30 phút</option>
-                  <option value="60" selected>1 giờ</option>
-                  <option value="120">2 giờ</option>
-                  <option value="180">3 giờ</option>
-                  <option value="1440">1 ngày</option>
-                  <option value="10080">7 ngày</option>
-                </select>
-              </label>
-            </div>
-            <div class="field-row">
-              <label>Thời gian mỗi ván
-                <select id="cTc">
-                  <option value="60+0">1 phút (Bullet)</option>
-                  <option value="180+2">3 phút + 2 giây (Blitz)</option>
-                  <option value="300+0">5 phút (Blitz)</option>
-                  <option value="600+0" selected>10 phút (Rapid)</option>
-                  <option value="900+10">15 phút + 10 giây (Rapid)</option>
-                </select>
-              </label>
-              <label>Nhãn
-                <select id="cLabel">
-                  <option value="">Không gắn nhãn</option>
-                  <option value="official">OFFICIAL · chính thức</option>
-                  <option value="ward">CẤP PHƯỜNG</option>
-                  <option value="city">CẤP THÀNH PHỐ</option>
-                </select>
-              </label>
-            </div>
-            <div class="field-row">
-              <label>Thể thức
-                <select id="cFormat">
-                  <option value="arena" selected>Đấu trường (Arena) · ghép liên tục</option>
-                  <option value="swiss">Hệ Thuỵ Sĩ (Swiss) · theo vòng</option>
-                </select>
-              </label>
-              <label id="cRoundsBox" hidden>Số vòng
-                <input id="cRounds" type="number" min="2" max="15" value="5" inputmode="numeric">
-              </label>
-              <label id="cStreakBox" class="check-line"><input id="cStreak" type="checkbox"> Thưởng chuỗi thắng (từ ván thắng thứ 3 liên tiếp: +4)</label>
-            </div>
-            <div class="field-row three">
-              <label>Elo tối thiểu
-                <input id="cMinElo" type="number" min="0" max="3500" step="50" placeholder="Không giới hạn" inputmode="numeric">
-              </label>
-              <label>Elo tối đa
-                <input id="cMaxElo" type="number" min="0" max="3500" step="50" placeholder="Không giới hạn" inputmode="numeric">
-              </label>
-              <label>Số người tối đa
-                <input id="cMaxPlayers" type="number" min="2" max="1000" placeholder="Không giới hạn" inputmode="numeric">
-              </label>
-            </div>
-            <p id="cHint" class="muted cf-hint"></p>
-            <div class="buttons two">
-              <button id="cSubmit" class="primary" type="submit">Tạo contest</button>
-              <button id="cCancel" type="button">Hủy</button>
+              <select id="cDur" class="cf-src" tabindex="-1" aria-hidden="true">
+                <option value="30">30 phút</option>
+                <option value="60" selected>1 giờ</option>
+                <option value="120">2 giờ</option>
+                <option value="180">3 giờ</option>
+                <option value="1440">1 ngày</option>
+                <option value="10080">7 ngày</option>
+              </select>
+              <div class="cf-sub">Thời lượng</div>
+              <div class="cf-pick cf-durs" data-for="cDur" role="radiogroup" aria-label="Thời lượng"></div>
+              <p id="cWhen" class="cf-when"></p>
+            </section>
+
+            <section class="cf-sec">
+              <h4><svg class="ic"><use href="#i-users"/></svg>Điều kiện tham gia <span class="cf-opt">để trống = không giới hạn</span></h4>
+              <div class="cf-limits">
+                <label class="cf-ifield">Elo tối thiểu
+                  <span><svg class="ic"><use href="#i-gauge"/></svg><input id="cMinElo" type="number" min="0" max="3500" step="50" placeholder="—" inputmode="numeric"></span>
+                </label>
+                <label class="cf-ifield">Elo tối đa
+                  <span><svg class="ic"><use href="#i-gauge"/></svg><input id="cMaxElo" type="number" min="0" max="3500" step="50" placeholder="—" inputmode="numeric"></span>
+                </label>
+                <label class="cf-ifield">Số người tối đa
+                  <span><svg class="ic"><use href="#i-users"/></svg><input id="cMaxPlayers" type="number" min="2" max="1000" placeholder="—" inputmode="numeric"></span>
+                </label>
+              </div>
+            </section>
+
+            <p id="cHint" class="cf-hint"></p>
+            <div class="cf-actions">
+              <button id="cCancel" type="button" class="ghost">Hủy</button>
+              <button id="cSubmit" class="primary" type="submit"><svg class="ic"><use href="#i-trophy"/></svg><span>Tạo contest</span></button>
             </div>
           </form>
           <p id="contestAdminMsg" class="admin-msg" role="status"></p>
@@ -1482,7 +1556,7 @@
   <script src="ai.js?v=13"></script>
   <script src="engine.js?v=10"></script>
   <script src="config.js?v=17"></script>
-  <script src="profile.js?v=36"></script>
+  <script src="profile.js?v=37"></script>
   <script src="contest.js?v=16"></script>
   <script src="sound.js?v=14"></script>
   <script src="lessons.js?v=14"></script>
@@ -1502,6 +1576,6 @@
   <script src="cloudai.js?v=5"></script>
   <script src="assistant.js?v=12"></script>
   <script src="pwa.js?v=3"></script>
-  <script src="app.js?v=96"></script>
+  <script src="app.js?v=98"></script>
 </body>
 </html>

@@ -2921,7 +2921,8 @@ async function loadHomeTop() {
     b.type = 'button';
     b.className = 'hm-top-row' + (r.me ? ' me' : '') + (i < 3 ? ' p' + (i + 1) : '');
     b.innerHTML = `<span class="hm-top-pos">${i + 1}</span><span class="avatar"></span><span class="hm-top-name"></span><span class="hm-top-elo">${r.elo || 0}</span>`;
-    setAvatar(b.querySelector('.avatar'), { name: r.name, photo: r.photo, me: r.me, uid: r.uid }, 'w');
+    // Dòng của mình: lấy ảnh mới nhất (danh sách được giữ 2 phút, có thể tải trước khi đồng bộ xong ảnh)
+    setAvatar(b.querySelector('.avatar'), { name: r.name, photo: (r.me && Profile.me().photo) || r.photo, me: r.me, uid: r.uid }, 'w');
     b.querySelector('.hm-top-name').innerHTML = nameHtml(r.name, r.title);
     b.addEventListener('click', () => openProfile(r.uid));
     box.appendChild(b);
@@ -5500,17 +5501,20 @@ function fillContestForm(c, how) {
   const f = $('contestForm');
   if (how === 'edit') f.dataset.edit = c.id; else delete f.dataset.edit;
   $('cFormTitle').textContent = how === 'edit' ? 'Sửa contest' : how === 'clone' ? 'Nhân bản contest' : 'Tạo contest mới';
-  $('cSubmit').textContent = how === 'edit' ? 'Lưu thay đổi' : 'Tạo contest';
+  $('cSubmit').querySelector('span').textContent = how === 'edit' ? 'Lưu thay đổi' : 'Tạo contest';
   $('cName').value = c ? (how === 'clone' ? (c.name + ' (bản sao)').slice(0, 60) : c.name) : '';
   $('cDesc').value = c ? c.desc || '' : '';
   const nextHour = () => { const t = new Date(Date.now() + 3600000); t.setMinutes(0, 0, 0); return t.getTime() + 3600000; };
   $('cStart').value = localInputValue(how === 'edit' ? c.start : nextHour()); // mặc định: đầu giờ kế tiếp, cho mọi người thời gian đăng ký
+  $('cStart').min = localInputValue(Date.now() + 60000);
+  // Thời lượng lẻ (contest cũ): thêm tạm một lựa chọn; bỏ lựa chọn tạm của lần mở trước
+  for (const o of [...$('cDur').options]) if (o.dataset.custom) o.remove();
   const dur = c ? Math.round((c.end - c.start) / 60000) : 60;
-  if (![...$('cDur').options].some(o => Number(o.value) === dur)) $('cDur').insertAdjacentHTML('beforeend', `<option value="${dur}">${fmtDuration(dur * 60000)}</option>`);
+  if (![...$('cDur').options].some(o => Number(o.value) === dur)) $('cDur').insertAdjacentHTML('beforeend', `<option value="${dur}" data-custom="1">${fmtDuration(dur * 60000)}</option>`);
   $('cDur').value = String(dur);
-  $('cTc').value = c ? c.tc : '600+0';
+  $('cTc').value = c && Contest.TC_TEXT[c.tc] ? c.tc : '600+0';
   $('cLabel').value = c ? c.label || '' : '';
-  $('cFormat').value = c ? c.format : 'arena';
+  $('cFormat').value = c && c.format === 'swiss' ? 'swiss' : 'arena';
   $('cRounds').value = c && c.rounds ? c.rounds : 5;
   $('cStreak').checked = !!(c && c.streak);
   $('cMinElo').value = c && c.minElo ? c.minElo : '';
@@ -5518,33 +5522,157 @@ function fillContestForm(c, how) {
   $('cMaxPlayers').value = c && c.maxPlayers ? c.maxPlayers : '';
   const started = how === 'edit' && Date.now() >= c.start;
   for (const id of ['cStart', 'cDur', 'cTc', 'cFormat', 'cRounds', 'cStreak', 'cMinElo', 'cMaxElo', 'cMaxPlayers']) $(id).disabled = started;
+  for (const b of f.querySelectorAll('.cf-stepper button')) b.disabled = started;
+  f.classList.toggle('locked', started);
   setContestMsg($('contestAdminMsg'), started ? 'Contest đã bắt đầu: chỉ sửa được tên, mô tả và nhãn.' : '');
   contestFormHint();
   f.hidden = false;
-  $('cName').focus();
+  $('contestNewBtn').hidden = true;
+  f.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  $('cName').focus({ preventScroll: true });
+}
+function closeContestForm() {
+  const f = $('contestForm');
+  f.hidden = true;
+  delete f.dataset.edit;
+  $('contestNewBtn').hidden = false;
+  setContestMsg($('contestAdminMsg'), '');
 }
 
-// Ẩn / hiện ô theo thể thức và báo trước độ dài mỗi vòng (Hệ Thuỵ Sĩ)
+// Thẻ chọn (nhãn, thể thức, thời gian ván, thời lượng) điều khiển <select> ẩn: select vẫn là nơi giữ giá trị
+function syncContestPicks() {
+  const dur = document.querySelector('.cf-durs');
+  const opts = [...$('cDur').options];
+  if (dur.childElementCount !== opts.length) {
+    dur.innerHTML = '';
+    for (const o of opts) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'cf-chip';
+      b.dataset.v = o.value;
+      b.textContent = o.textContent;
+      dur.appendChild(b);
+    }
+  }
+  for (const box of document.querySelectorAll('#contestForm .cf-pick')) {
+    const sel = $(box.dataset.for);
+    for (const b of box.querySelectorAll('button[data-v]')) {
+      const on = b.dataset.v === sel.value;
+      b.classList.toggle('on', on);
+      b.setAttribute('role', 'radio');
+      b.setAttribute('aria-checked', on);
+      b.disabled = sel.disabled;
+    }
+  }
+}
+document.querySelector('#contestForm').addEventListener('click', e => {
+  const b = e.target.closest('.cf-pick button[data-v]');
+  if (b) {
+    const sel = $(b.closest('.cf-pick').dataset.for);
+    if (sel.disabled || sel.value === b.dataset.v) return;
+    sel.value = b.dataset.v;
+    sel.dispatchEvent(new Event('change'));
+    return;
+  }
+  const st = e.target.closest('.cf-stepper button[data-step]');
+  if (st && !$('cRounds').disabled) {
+    const n = Math.floor(Number($('cRounds').value) || 5) + Number(st.dataset.step);
+    $('cRounds').value = Math.max(2, Math.min(15, n));
+    contestFormHint();
+  }
+});
+
+// Kiểm tra form: trả về lỗi đầu tiên (chuỗi) hoặc ''
+function contestFormProblem() {
+  const span = Number($('cDur').value) * 60000, tc = $('cTc').value;
+  const num = id => $(id).value.trim() === '' ? 0 : Number($(id).value);
+  const lo = num('cMinElo'), hi = num('cMaxElo'), cap = num('cMaxPlayers');
+  if ([lo, hi].some(v => !Number.isInteger(v) || v < 0 || v > 3500) || (lo && hi && lo >= hi)) return CONTEST_ERRORS.ELO;
+  if (!Number.isInteger(cap) || (cap && (cap < 2 || cap > 1000))) return CONTEST_ERRORS.PLAYERS;
+  if (!$('cStart').disabled) {
+    const start = new Date($('cStart').value).getTime();
+    if (!Number.isFinite(start)) return 'Chọn giờ bắt đầu.';
+    if (start <= Date.now()) return CONTEST_ERRORS.PAST;
+  }
+  if ($('cFormat').value === 'swiss') {
+    const rounds = Number($('cRounds').value);
+    if (!Number.isInteger(rounds) || rounds < 2 || rounds > 15) return CONTEST_ERRORS.ROUNDS;
+    const need = Contest.maxGameMs(tc) + 60000;
+    if (span / rounds < need) return `Mỗi vòng chỉ ${fmtDuration(span / rounds)}, cần ít nhất ${fmtDuration(need)} cho một ván ${Contest.TC_TEXT[tc]}. Giảm số vòng hoặc tăng thời lượng.`;
+  }
+  return '';
+}
+
+function aboutSpan(ms) { // "2 giờ 15 phút", "3 ngày 4 giờ"
+  const m = Math.max(1, Math.round(ms / 60000)), d = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60);
+  return d ? `${d} ngày` + (h ? ` ${h} giờ` : '') : h ? `${h} giờ` + (m % 60 ? ` ${m % 60} phút` : '') : `${m} phút`;
+}
+// Khung xem trước: contest sẽ hiện ra sao trong danh sách
+function renderContestPreview() {
+  const start = new Date($('cStart').value).getTime();
+  const span = Number($('cDur').value) * 60000;
+  const c = {
+    label: $('cLabel').value, tc: $('cTc').value, format: $('cFormat').value,
+    rounds: Math.floor(Number($('cRounds').value) || 0), streak: $('cStreak').checked,
+    minElo: Number($('cMinElo').value) || 0, maxElo: Number($('cMaxElo').value) || 0, maxPlayers: Number($('cMaxPlayers').value) || 0,
+  };
+  const box = $('cPreview');
+  box.className = 'cf-preview' + (c.label ? ' lb-' + c.label : '');
+  box.innerHTML = `<span class="cf-pv-tag"><svg class="ic"><use href="#i-eye"/></svg>Xem trước</span>
+    <div class="cf-pv-top"><span class="cf-pv-label"></span><b class="cf-pv-name"></b></div>
+    <p class="cf-pv-desc"></p>
+    <div class="cf-pv-when"><svg class="ic"><use href="#i-calendar"/></svg><span></span></div>
+    <div class="cf-pv-rules"></div>`;
+  if (c.label) box.querySelector('.cf-pv-label').appendChild(contestLabelEl(c));
+  else box.querySelector('.cf-pv-label').remove();
+  const name = $('cName').value.trim();
+  const nm = box.querySelector('.cf-pv-name');
+  nm.textContent = name || 'Tên contest';
+  nm.classList.toggle('blank', !name);
+  const desc = $('cDesc').value.trim();
+  box.querySelector('.cf-pv-desc').textContent = desc;
+  box.querySelector('.cf-pv-desc').hidden = !desc;
+  box.querySelector('.cf-pv-when span').textContent = Number.isFinite(start)
+    ? `${fmtDate(start)} → ${fmtDate(start + span)} · ${fmtDuration(span)}` : 'Chưa chọn giờ bắt đầu';
+  const rules = box.querySelector('.cf-pv-rules');
+  for (const [ic, text] of contestRules(c)) {
+    const s = document.createElement('span');
+    s.innerHTML = `<svg class="ic"><use href="#${ic}"/></svg>`;
+    s.append(text);
+    rules.appendChild(s);
+  }
+}
+
+// Đồng bộ thẻ chọn, xem trước, ẩn / hiện ô theo thể thức và giải thích cách tính điểm
 function contestFormHint() {
   const swiss = $('cFormat').value === 'swiss';
   $('cRoundsBox').hidden = !swiss;
   $('cStreakBox').hidden = swiss;
+  syncContestPicks();
+  renderContestPreview();
+  const start = new Date($('cStart').value).getTime();
+  const left = start - Date.now();
+  $('cWhen').textContent = Number.isFinite(start) && left > 0
+    ? `Mở đăng ký ngay khi tạo · bắt đầu sau ${aboutSpan(left)}` : '';
   const hint = $('cHint');
-  hint.classList.remove('bad');
+  const problem = contestFormProblem();
+  hint.classList.toggle('bad', !!problem);
+  $('cSubmit').disabled = !!problem;
   const span = Number($('cDur').value) * 60000, tc = $('cTc').value;
-  if (!swiss) {
-    hint.textContent = `Đấu trường: trong ${fmtDuration(span)}, ai xong ván là được ghép ván mới ngay. ` + ($('cStreak').checked ? 'Thắng liên tiếp từ ván thứ 3 được +4 điểm mỗi ván.' : 'Thắng +2 · Hòa +1 · Thua 0.');
-    return;
+  let text;
+  if (problem) text = problem;
+  else if (!swiss) text = `Đấu trường: trong ${fmtDuration(span)}, ai xong ván là được ghép ván mới ngay. ` + ($('cStreak').checked ? 'Thắng +2 (từ ván thắng thứ 3 liên tiếp: +4) · Hòa +1 · Thua 0.' : 'Thắng +2 · Hòa +1 · Thua 0.');
+  else {
+    const rounds = Math.floor(Number($('cRounds').value));
+    text = `Hệ Thuỵ Sĩ: ${rounds} vòng, mỗi vòng ${fmtDuration(span / rounds)} (một ván ${Contest.TC_TEXT[tc]} dài tối đa ~${fmtDuration(Contest.maxGameMs(tc))}). Lẻ người thì một người được miễn đấu (+2).`;
   }
-  const rounds = Math.floor(Number($('cRounds').value) || 0);
-  const len = rounds ? span / rounds : 0;
-  const need = Contest.maxGameMs(tc) + 60000;
-  if (rounds < 2 || rounds > 15) { hint.textContent = 'Hệ Thuỵ Sĩ cần 2–15 vòng.'; hint.classList.add('bad'); return; }
-  hint.textContent = `Mỗi vòng ${fmtDuration(len)} (một ván ${Contest.TC_TEXT[tc]} có thể kéo dài tới ~${fmtDuration(need - 60000)}).`
-    + (len < need ? ` Quá ngắn: cần ít nhất ${fmtDuration(need)} mỗi vòng.` : ' Lẻ người thì một người được miễn đấu (+2).');
-  if (len < need) hint.classList.add('bad');
+  hint.innerHTML = `<svg class="ic"><use href="#${problem ? 'i-flag' : 'i-bulb'}"/></svg>`;
+  hint.append(text);
 }
-for (const id of ['cFormat', 'cRounds', 'cTc', 'cDur', 'cStreak']) { $(id).addEventListener('input', contestFormHint); $(id).addEventListener('change', contestFormHint); }
+for (const id of ['cFormat', 'cRounds', 'cTc', 'cDur', 'cStreak', 'cLabel', 'cName', 'cDesc', 'cStart', 'cMinElo', 'cMaxElo', 'cMaxPlayers']) {
+  $(id).addEventListener('input', contestFormHint);
+  $(id).addEventListener('change', contestFormHint);
+}
 
 $('cdEdit').addEventListener('click', () => {
   const c = contestView;
@@ -5566,11 +5694,14 @@ $('contestNewBtn').addEventListener('click', () => {
   if (!Profile.isAdmin()) return;
   fillContestForm(null, 'new');
 });
-$('cCancel').addEventListener('click', () => { $('contestForm').hidden = true; delete $('contestForm').dataset.edit; });
+$('cCancel').addEventListener('click', closeContestForm);
+$('cClose').addEventListener('click', closeContestForm);
 $('contestForm').addEventListener('submit', async e => {
   e.preventDefault();
   const msg = $('contestAdminMsg');
   if (!Profile.isAdmin()) { setContestMsg(msg, CONTEST_ERRORS.DENIED, true); return; }
+  const problem = contestFormProblem();
+  if (problem) { contestFormHint(); return; }
   const start = new Date($('cStart').value).getTime();
   const end = start + Number($('cDur').value) * 60000;
   const opt = {
@@ -5588,7 +5719,7 @@ $('contestForm').addEventListener('submit', async e => {
     } else {
       await Contest.create({ name: $('cName').value, desc: $('cDesc').value, start, end, ...opt });
     }
-    $('contestForm').hidden = true;
+    closeContestForm();
     $('contestForm').reset();
     setContestMsg(msg, editId ? 'Đã lưu thay đổi.' : 'Đã tạo contest! Người chơi có thể đăng ký tới giờ bắt đầu.');
     await loadContests();
