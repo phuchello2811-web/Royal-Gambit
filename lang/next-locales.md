@@ -1,6 +1,6 @@
 # Gói ngôn ngữ Royal Gambit
 
-Royal Gambit có tiếng Việt, tiếng Anh và 19 gói bổ sung. Mỗi gói chứa 2.930 chuỗi từ giao diện và nội dung có bản tiếng Anh. Khóa của mỗi chuỗi là mã băm FNV-1a trên từng đơn vị UTF-16 của bản tiếng Anh ở dạng NFC, khớp với `hkey` trong `i18n.js`.
+Royal Gambit có tiếng Việt, tiếng Anh và 19 gói bổ sung. Mỗi gói chứa khoảng 3.150 chuỗi từ giao diện và nội dung có bản tiếng Anh. Khóa của mỗi chuỗi là mã băm FNV-1a trên từng đơn vị UTF-16 của bản tiếng Anh ở dạng NFC, khớp với `hkey` trong `i18n.js`.
 
 Bản dịch gồm phần Claude đã soạn, phần được rà thủ công và phần tạo bằng mô hình dịch cục bộ. Phần Punjabi bổ sung dùng chuyển tự Gurmukhi sang Shahmukhi. [M2M100](https://huggingface.co/facebook/m2m100_418M) · [OPUS-MT](https://opus-mt.eu/) · [Paar](https://udgamlabs.com/models/paar) · [NITHUB](https://huggingface.co/NITHUB-AI/marian-mt-bbc-en-pcm) · [Aksharamukha](https://aksharamukha.com/)
 

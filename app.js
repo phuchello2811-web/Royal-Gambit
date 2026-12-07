@@ -5502,7 +5502,7 @@ function fillContestForm(c, how) {
   if (how === 'edit') f.dataset.edit = c.id; else delete f.dataset.edit;
   $('cFormTitle').textContent = how === 'edit' ? 'Sửa contest' : how === 'clone' ? 'Nhân bản contest' : 'Tạo contest mới';
   $('cSubmit').querySelector('span').textContent = how === 'edit' ? 'Lưu thay đổi' : 'Tạo contest';
-  $('cName').value = c ? (how === 'clone' ? (c.name + ' (bản sao)').slice(0, 60) : c.name) : '';
+  $('cName').value = c ? (how === 'clone' ? (c.name + ' ' + I18N.t('(bản sao)')).slice(0, 60) : c.name) : '';
   $('cDesc').value = c ? c.desc || '' : '';
   const nextHour = () => { const t = new Date(Date.now() + 3600000); t.setMinutes(0, 0, 0); return t.getTime() + 3600000; };
   $('cStart').value = localInputValue(how === 'edit' ? c.start : nextHour()); // mặc định: đầu giờ kế tiếp, cho mọi người thời gian đăng ký
