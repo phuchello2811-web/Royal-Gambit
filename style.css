@@ -6207,3 +6207,5 @@ button.cf-new[hidden] { display: none; }
   .cf-sec h4 { flex-wrap: wrap; row-gap: 2px; }
   .cf-sec h4 .cf-opt { flex-basis: 100%; padding-left: 24px; }
 }
+/* Tách nút "Bắt đầu ván" khỏi thanh Biến thể phía trên và hàng nút công cụ phía dưới */
+#playPanel #newGame { margin: 10px 0 6px; }
