@@ -37,7 +37,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Cinzel:wght@600;700&family=Cinzel+Decorative:wght@700;900&display=swap">
-  <link rel="stylesheet" href="style.css?v=102">
+  <link rel="stylesheet" href="style.css?v=103">
   <link rel="stylesheet" href="lang/rtl.css?v=1">
 </head>
 <body data-mode="play" data-board="green" data-pieces="default">
@@ -281,6 +281,13 @@
             <span class="setup-label">Thời gian</span>
             <div class="tc-grid" id="tcGrid"></div>
           </div>
+          <div class="setup-row">
+            <span class="setup-label">Biến thể</span>
+            <div class="seg small" id="varSeg">
+              <button type="button" data-v="std">Cờ thường</button>
+              <button type="button" data-v="960" title="Cờ 960 (Fischer Random): hàng quân sau xếp ngẫu nhiên, không cần học khai cuộc">Cờ 960</button>
+            </div>
+          </div>
           <div class="setup-hidden" aria-hidden="true">
             <select id="mode" aria-label="Chế độ chơi" tabindex="-1">
               <option value="b">Đấu với máy – cầm Trắng</option>
@@ -351,12 +358,21 @@
                 <button type="button" data-c="b"><span class="pz-side b"></span>Đen</button>
               </div>
             </div>
+            <div class="setup-row">
+              <span class="setup-label">Biến thể</span>
+              <div class="seg small" id="hostVarSeg">
+                <button type="button" data-v="std">Cờ thường</button>
+                <button type="button" data-v="960">Cờ 960</button>
+              </div>
+            </div>
             <select id="hostColor" aria-label="Màu quân của chủ phòng" hidden>
               <option value="w">Trắng</option>
               <option value="b">Đen</option>
               <option value="r">Ngẫu nhiên</option>
             </select>
             <button id="createRoom" class="big"><svg class="ic"><use href="#i-link"/></svg>Tạo phòng &amp; lấy link mời</button>
+            <div class="divider"><span>bạn bè · thách đấu trực tiếp</span></div>
+            <div id="friendsBox" class="friends-box"></div>
             <div class="divider"><span>hoặc vào phòng của bạn bè</span></div>
             <div class="join-row">
               <input id="roomCode" placeholder="Mã phòng" maxlength="6" autocomplete="off" autocapitalize="characters" aria-label="Mã phòng">
@@ -613,6 +629,7 @@
           <div class="pf-name-line"><h1 id="pfName" class="pf-name"></h1><span id="pfChips" class="pf-chips"></span></div>
           <div id="pfRankLine" class="pf-rank-line"></div>
           <div id="pfMedalStrip" class="pf-medal-strip"></div>
+          <div id="pfSocial" class="pf-social"></div>
         </div>
       </div>
       <div class="pf-elo-block">
@@ -993,6 +1010,32 @@
     </div>
   </div>
 
+  <!-- Lời thách đấu của bạn bè (friends.js) -->
+  <div id="inviteBox" class="invite-box" role="alertdialog" aria-live="assertive" hidden></div>
+
+  <!-- Luyện toạ độ (drills.js) -->
+  <div id="visionModal" class="modal" hidden>
+    <div class="modal-box vision-box">
+      <button class="modal-close" data-close title="Đóng"><svg class="ic"><use href="#i-close"/></svg></button>
+      <div class="rank-head">
+        <svg class="ic big-ic"><use href="#i-eye"/></svg>
+        <div>
+          <h2>Luyện toạ độ</h2>
+          <p class="muted">30 giây · càng nhiều ô đúng càng tốt</p>
+        </div>
+      </div>
+      <div class="vs-opts">
+        <select id="vsKind" aria-label="Kiểu luyện"><option value="vf">Tìm ô (bấm ô được gọi tên)</option><option value="vn">Đọc ô (chọn tên ô được tô)</option></select>
+        <select id="vsSide" aria-label="Hướng bàn cờ"><option value="w">Nhìn từ phía Trắng</option><option value="b">Nhìn từ phía Đen</option><option value="r">Ngẫu nhiên</option></select>
+        <label class="check-line"><input id="vsCoords" type="checkbox"> Hiện toạ độ</label>
+      </div>
+      <div class="vs-bar"><span class="vs-score"><b id="vsScore">0</b> ô đúng</span><span id="vsPrompt" class="vs-prompt"></span><b id="vsClock" class="vs-clock">0:30</b></div>
+      <div id="vsBoard" class="vs-board"></div>
+      <div id="vsChoices" class="vs-choices" hidden></div>
+      <div class="vs-foot"><span id="vsBest" class="muted"></span><button id="vsStart" type="button" class="primary">Bắt đầu</button></div>
+    </div>
+  </div>
+
   <!-- Nhật ký ván -->
   <div id="histModal" class="modal" hidden>
     <div class="modal-box hist-box">
@@ -1111,6 +1154,49 @@
                 </select>
               </label>
             </div>
+            <div class="field-row">
+              <label>Thời gian mỗi ván
+                <select id="cTc">
+                  <option value="60+0">1 phút (Bullet)</option>
+                  <option value="180+2">3 phút + 2 giây (Blitz)</option>
+                  <option value="300+0">5 phút (Blitz)</option>
+                  <option value="600+0" selected>10 phút (Rapid)</option>
+                  <option value="900+10">15 phút + 10 giây (Rapid)</option>
+                </select>
+              </label>
+              <label>Nhãn
+                <select id="cLabel">
+                  <option value="">Không gắn nhãn</option>
+                  <option value="official">OFFICIAL · chính thức</option>
+                  <option value="ward">CẤP PHƯỜNG</option>
+                  <option value="city">CẤP THÀNH PHỐ</option>
+                </select>
+              </label>
+            </div>
+            <div class="field-row">
+              <label>Thể thức
+                <select id="cFormat">
+                  <option value="arena" selected>Đấu trường (Arena) · ghép liên tục</option>
+                  <option value="swiss">Hệ Thuỵ Sĩ (Swiss) · theo vòng</option>
+                </select>
+              </label>
+              <label id="cRoundsBox" hidden>Số vòng
+                <input id="cRounds" type="number" min="2" max="15" value="5" inputmode="numeric">
+              </label>
+              <label id="cStreakBox" class="check-line"><input id="cStreak" type="checkbox"> Thưởng chuỗi thắng (từ ván thắng thứ 3 liên tiếp: +4)</label>
+            </div>
+            <div class="field-row three">
+              <label>Elo tối thiểu
+                <input id="cMinElo" type="number" min="0" max="3500" step="50" placeholder="Không giới hạn" inputmode="numeric">
+              </label>
+              <label>Elo tối đa
+                <input id="cMaxElo" type="number" min="0" max="3500" step="50" placeholder="Không giới hạn" inputmode="numeric">
+              </label>
+              <label>Số người tối đa
+                <input id="cMaxPlayers" type="number" min="2" max="1000" placeholder="Không giới hạn" inputmode="numeric">
+              </label>
+            </div>
+            <p id="cHint" class="muted cf-hint"></p>
             <div class="buttons two">
               <button id="cSubmit" class="primary" type="submit">Tạo contest</button>
               <button id="cCancel" type="button">Hủy</button>
@@ -1126,15 +1212,17 @@
       <div id="contestDetailView" hidden>
         <button id="contestBack" type="button" class="ghost back">‹ Tất cả contest</button>
         <div class="cd-hero" id="cdHero">
-          <span id="cdPhase" class="cd-phase"></span>
+          <span id="cdPhase" class="cd-phase"></span><span id="cdLabel"></span>
           <h3 id="cdName"></h3>
           <p id="cdDesc" class="muted"></p>
           <div class="contest-meta"><span id="cdTime"></span><b id="cdClock"></b></div>
+          <div id="cdRules" class="cd-rules"></div>
           <div class="cd-progress"><i id="cdProg"></i></div>
           <div class="cd-tools">
             <button type="button" id="cdShare"><svg class="ic"><use href="#i-share"/></svg>Sao chép link</button>
             <button type="button" id="cdCal"><svg class="ic"><use href="#i-calendar"/></svg>Thêm vào lịch</button>
             <button type="button" id="cdEdit" hidden><svg class="ic"><use href="#i-edit"/></svg>Sửa</button>
+            <button type="button" id="cdClone" hidden><svg class="ic"><use href="#i-copy"/></svg>Nhân bản</button>
             <button type="button" id="cdDelete" class="cd-del" hidden><svg class="ic"><use href="#i-trash"/></svg>Xoá</button>
           </div>
         </div>
@@ -1144,10 +1232,11 @@
         <p id="contestMsg" class="admin-msg" role="status"></p>
         <div id="contestPodium" class="podium-stage" hidden></div>
         <div class="rank-table">
-          <div class="contest-row contest-header"><span>#</span><span>Người chơi</span><span>Điểm</span><span>Ván</span><span>T / H / B</span></div>
+          <div class="contest-row contest-header"><span>#</span><span>Người chơi</span><span>Điểm</span><span id="cdColGames">Ván</span><span>T / H / B</span></div>
           <div id="contestBoard"></div>
         </div>
-        <p class="muted center">Thắng +2 · Hòa +1 · Thua 0 · Chỉ ván từ 4 nước trở lên, bắt đầu trong giờ contest mới được tính · Kết thúc: hạng 1, 2, 3 nhận huy chương Vàng, Bạc, Đồng</p>
+        <div id="cdPairs" class="cd-pairs" hidden></div>
+        <p id="cdFoot" class="muted center"></p>
       </div>
     </div>
   </div>
@@ -1389,21 +1478,23 @@
     });
   </script>
   <script src="i18n.js?v=65"></script>
-  <script src="chess.js?v=15"></script>
+  <script src="chess.js?v=16"></script>
   <script src="ai.js?v=13"></script>
-  <script src="engine.js?v=9"></script>
+  <script src="engine.js?v=10"></script>
   <script src="config.js?v=17"></script>
-  <script src="profile.js?v=35"></script>
-  <script src="contest.js?v=15"></script>
+  <script src="profile.js?v=36"></script>
+  <script src="contest.js?v=16"></script>
   <script src="sound.js?v=14"></script>
   <script src="lessons.js?v=14"></script>
   <script src="lessons-en.js?v=2"></script>
   <script src="learn.js?v=19"></script>
-  <script src="online.js?v=37"></script>
+  <script src="online.js?v=38"></script>
   <script src="fairplay.js?v=1"></script>
   <script src="library.js?v=10"></script>
   <script src="coach.js?v=6"></script>
-  <script src="puzzles.js?v=11"></script>
+  <script src="puzzles.js?v=12"></script>
+  <script src="drills.js?v=1"></script>
+  <script src="friends.js?v=1"></script>
   <script src="history.js?v=14"></script>
   <script src="openings.js?v=5"></script>
   <script src="knowledge-en.js?v=1"></script>
@@ -1411,6 +1502,6 @@
   <script src="cloudai.js?v=5"></script>
   <script src="assistant.js?v=12"></script>
   <script src="pwa.js?v=3"></script>
-  <script src="app.js?v=95"></script>
+  <script src="app.js?v=96"></script>
 </body>
 </html>

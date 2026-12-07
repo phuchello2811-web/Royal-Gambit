@@ -181,7 +181,7 @@ const Puzzles = (() => {
     const d = daily();
     const doneToday = s.daily.last === dayKey();
     const today = new Date();
-    box.innerHTML = coachCard() + `
+    box.innerHTML = (typeof Drills !== 'undefined' ? Drills.cardHtml() : '') + coachCard() + `
       <div class="pz-hero">
         <button type="button" class="pz-daily${doneToday ? ' done' : ''}">
           <span class="pz-daily-board"><span class="pz-board lib-card-board lib-frame gold">${board(d)}</span></span>
@@ -207,6 +207,7 @@ const Puzzles = (() => {
           .map(([k, t]) => `<button type="button" role="tab" class="pz-tab${filter === k ? ' on' : ''}" data-f="${k}">${t}</button>`).join('')}
       </div>
       <div class="pz-sections"></div>`;
+    if (typeof Drills !== 'undefined') Drills.bindCard(box);
     const cb = box.querySelector('#coachStart');
     if (cb) cb.addEventListener('click', startReview);
     box.querySelectorAll('.coach-mini').forEach(b => b.addEventListener('click', () => {
@@ -297,6 +298,7 @@ const Puzzles = (() => {
   function showBanner(on) {
     if (!on) {
       const wasActive = active || !!current;
+      const wasRush = !!(current && current.rush);
       destroyBanner();
       active = false;
       current = null;
@@ -312,11 +314,13 @@ const Puzzles = (() => {
           render();
         } catch {}
       }
+      if (wasRush && !starting && typeof Drills !== 'undefined') Drills.rushStopped(); // rời Puzzle Rush giữa chừng
       return;
     }
     if (!current) return;
     destroyBanner();
     const panel = $('playPanel') || document.querySelector('.controls');
+    if (current.rush && typeof Drills !== 'undefined') return mountBanner(Drills.rushBanner(current), panel);
     const el = document.createElement('div');
     el.id = 'puzzleBanner';
     el.className = 'puzzle-banner-panel';
@@ -341,12 +345,16 @@ const Puzzles = (() => {
     el.querySelector('#pzGive').onclick = reveal;
     el.querySelector('#pzNext').onclick = next;
     el.querySelector('#pzExit').onclick = () => { showBanner(false); toast('Đã thoát câu đố'); };
+    mountBanner(el, panel);
+    if (current.mistake) setBanner(`Trong ván "${current.mistake.label}", bạn cầm ${sideOf(current) === 'w' ? 'Trắng' : 'Đen'} và đã đi ${current.mistake.played}. Hãy tìm nước tốt hơn.`);
+    else setBanner(`${sideOf(current) === 'w' ? 'Trắng' : 'Đen'} đi. ${current.mate ? `Chiếu hết trong ${current.mate} nước.` : 'Tìm nước mạnh nhất.'}`);
+  }
+
+  function mountBanner(el, panel) {
     const note = $('ratedNote');
     if (panel && note && note.parentNode === panel) panel.insertBefore(el, note);
     else if (panel) panel.appendChild(el);
     else document.body.appendChild(el);
-    if (current.mistake) setBanner(`Trong ván "${current.mistake.label}", bạn cầm ${sideOf(current) === 'w' ? 'Trắng' : 'Đen'} và đã đi ${current.mistake.played}. Hãy tìm nước tốt hơn.`);
-    else setBanner(`${sideOf(current) === 'w' ? 'Trắng' : 'Đen'} đi. ${current.mate ? `Chiếu hết trong ${current.mate} nước.` : 'Tìm nước mạnh nhất.'}`);
   }
 
   // Nước đúng tiếp theo (để gợi ý / đáp án)
@@ -404,7 +412,7 @@ const Puzzles = (() => {
   }
 
   function finished() {
-    return current.mate ? game.status() === 'checkmate' : ply >= current.line.length;
+    return current.mate ? game.status() === 'checkmate' : ply >= current.line.length || game.status() === 'checkmate';
   }
 
   function afterCorrect(auto = false) {
@@ -424,13 +432,14 @@ const Puzzles = (() => {
       render();
       if (finished()) return solve();
       setBanner('Tiếp tục: tìm nước mạnh nhất.');
-    }, 550);
+    }, current.rush ? 300 : 550);
   }
 
   function solve() {
     active = false;
     thinking = false;
     render();
+    if (current.rush) return Drills.rushSolved(current);
     const clean = !mistakes && !helped;
     if (current.mistake) {
       const c = Coach.review(current.id, clean);
@@ -483,7 +492,14 @@ const Puzzles = (() => {
       const left = current.mate - step;
       ok = game.status() === 'checkmate' || (left > 1 && LessonSolver.forced(game, left - 1));
     } else {
-      ok = current.line[ply].split('|').some(a => strip(a) === san);
+      ok = current.line[ply].split('|').some(a => strip(a) === san) || game.status() === 'checkmate'; // chiếu hết luôn là nước đúng
+    }
+    if (!ok && current.rush) { // Puzzle Rush: sai là mất một mạng, sang câu khác
+      game.undo();
+      active = false;
+      render();
+      Drills.rushMiss(current);
+      return true;
     }
     if (!ok && current.mistake) {
       // Nước khác nước của máy: nhờ Stockfish xem có tốt ngang không
@@ -535,5 +551,5 @@ const Puzzles = (() => {
   }
   const themes = () => [...new Set(PUZZLES.map(p => p.theme))];
 
-  return { open, bind() {}, onMove, isActive, showBanner, startReview, startTheme, themes, summary, playDaily: () => start(daily()), list: PUZZLES };
+  return { open, play: start, renderList, bind() {}, onMove, isActive, showBanner, startReview, startTheme, themes, summary, playDaily: () => start(daily()), list: PUZZLES };
 })();

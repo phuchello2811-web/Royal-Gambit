@@ -4,7 +4,8 @@
       ".read": true,
       ".indexOn": [
         "exp",
-        "elo"
+        "elo",
+        "name"
       ],
       "$uid": {
         ".write": "auth != null && auth.uid === $uid && !root.child('fpBans').child($uid).exists()",
@@ -81,6 +82,30 @@
         "byName": {
           ".validate": "newData.isString() && newData.val().length <= 20"
         },
+        "tc": {
+          ".validate": "newData.isString() && newData.val().matches(/^(60\\+0|180\\+2|300\\+0|600\\+0|900\\+10)$/)"
+        },
+        "minElo": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 3500"
+        },
+        "maxElo": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 3500"
+        },
+        "maxPlayers": {
+          ".validate": "newData.isNumber() && newData.val() >= 2 && newData.val() <= 1000"
+        },
+        "format": {
+          ".validate": "newData.isString() && (newData.val() === 'arena' || newData.val() === 'swiss')"
+        },
+        "rounds": {
+          ".validate": "newData.isNumber() && newData.val() >= 2 && newData.val() <= 15"
+        },
+        "streak": {
+          ".validate": "newData.isBoolean()"
+        },
+        "label": {
+          ".validate": "newData.isString() && (newData.val() === 'official' || newData.val() === 'ward' || newData.val() === 'city')"
+        },
         "$other": {
           ".validate": false
         }
@@ -92,7 +117,7 @@
         ".write": "auth != null && (auth.token.email === 'admin@rg-user.app' || root.child('admins').child(auth.uid).val() === true)",
         "$uid": {
           ".write": "auth != null && auth.uid === $uid && (newData.exists() || now < root.child('contests').child($cid).child('start').val()) && !root.child('fpBans').child($uid).exists()",
-          ".validate": "newData.hasChildren(['name', 'pts', 'games', 'wins', 'draws', 'losses', 'last']) && root.child('contests').child($cid).exists() && newData.child('name').val() === root.child('players').child($uid).child('name').val() && newData.child('games').val() === newData.child('wins').val() + newData.child('draws').val() + newData.child('losses').val() && newData.child('pts').val() === 2 * newData.child('wins').val() + newData.child('draws').val() && newData.child('last').val() === now && (!data.exists() ? (newData.child('games').val() === 0 && now < root.child('contests').child($cid).child('start').val()) : (newData.child('games').val() === data.child('games').val() + 1 && now >= root.child('contests').child($cid).child('start').val() && now <= root.child('contests').child($cid).child('end').val() + 1800000 && newData.child('wins').val() >= data.child('wins').val() && newData.child('draws').val() >= data.child('draws').val() && newData.child('losses').val() >= data.child('losses').val() && (!data.child('last').exists() || now - data.child('last').val() >= 20000)))",
+          ".validate": "newData.hasChildren(['name', 'pts', 'games', 'wins', 'draws', 'losses', 'last']) && root.child('contests').child($cid).exists() && newData.child('name').val() === root.child('players').child($uid).child('name').val() && newData.child('games').val() === newData.child('wins').val() + newData.child('draws').val() + newData.child('losses').val() && newData.child('pts').val() === 2 * newData.child('wins').val() + newData.child('draws').val() + 2 * (newData.child('bonus').exists() ? newData.child('bonus').val() : 0) && (newData.child('bonus').exists() ? newData.child('bonus').val() : 0) <= newData.child('wins').val() && newData.child('last').val() === now && (!data.exists() ? (newData.child('games').val() === 0 && (newData.child('bonus').exists() ? newData.child('bonus').val() : 0) === 0 && now < root.child('contests').child($cid).child('start').val() && (!root.child('contests').child($cid).child('minElo').exists() || root.child('contests').child($cid).child('minElo').val() === 0 || root.child('players').child($uid).child('elo').val() >= root.child('contests').child($cid).child('minElo').val()) && (!root.child('contests').child($cid).child('maxElo').exists() || root.child('contests').child($cid).child('maxElo').val() === 0 || root.child('players').child($uid).child('elo').val() <= root.child('contests').child($cid).child('maxElo').val())) : (newData.child('games').val() === data.child('games').val() + 1 && now >= root.child('contests').child($cid).child('start').val() && now <= root.child('contests').child($cid).child('end').val() + 1800000 && newData.child('wins').val() >= data.child('wins').val() && newData.child('draws').val() >= data.child('draws').val() && newData.child('losses').val() >= data.child('losses').val() && (!data.child('last').exists() || now - data.child('last').val() >= 20000) && ((newData.child('streak').exists() ? newData.child('streak').val() : 0) === (newData.child('wins').val() === data.child('wins').val() + 1 ? (data.child('streak').exists() ? data.child('streak').val() : 0) + 1 : 0)) && ((newData.child('bonus').exists() ? newData.child('bonus').val() : 0) === (data.child('bonus').exists() ? data.child('bonus').val() : 0) || ((newData.child('bonus').exists() ? newData.child('bonus').val() : 0) === (data.child('bonus').exists() ? data.child('bonus').val() : 0) + 1 && newData.child('wins').val() === data.child('wins').val() + 1 && (data.child('streak').exists() ? data.child('streak').val() : 0) >= 2 && root.child('contests').child($cid).child('streak').val() === true))))",
           "name": {
             ".validate": "newData.isString()"
           },
@@ -114,8 +139,47 @@
           "losses": {
             ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000"
           },
+          "streak": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000"
+          },
+          "bonus": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000"
+          },
           "$other": {
             ".validate": false
+          }
+        }
+      }
+    },
+    "contestPairs": {
+      ".read": true,
+      "$cid": {
+        "$k": {
+          ".write": "auth != null && ((auth.token.email === 'admin@rg-user.app' || root.child('admins').child(auth.uid).val() === true) || (!data.exists() && root.child('contestScores').child($cid).child(auth.uid).exists() && root.child('contests').child($cid).child('format').val() === 'swiss' && now >= root.child('contests').child($cid).child('start').val() && now < root.child('contests').child($cid).child('end').val()))",
+          ".validate": "newData.hasChildren(['p', 'at']) && $k.matches(/^[0-9]{1,2}$/)",
+          "p": {
+            ".validate": "newData.isString() && newData.val().length <= 40000"
+          },
+          "bye": {
+            ".validate": "newData.isString() && newData.val().length <= 64"
+          },
+          "at": {
+            ".validate": "newData.isNumber() && newData.val() === now"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
+    },
+    "contestRes": {
+      ".read": true,
+      "$cid": {
+        ".write": "auth != null && (auth.token.email === 'admin@rg-user.app' || root.child('admins').child(auth.uid).val() === true)",
+        "$k": {
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid && !data.exists() && root.child('contestScores').child($cid).child($uid).exists() && root.child('contestPairs').child($cid).child($k).exists() && !root.child('fpBans').child($uid).exists()",
+            ".validate": "newData.isString() && newData.val().matches(/^[wdlfb]$/)"
           }
         }
       }
@@ -370,6 +434,105 @@
       "$uid": {
         ".write": "auth != null && auth.uid === $uid",
         ".validate": "newData.val() === now && (!data.exists() || now - data.val() >= 30000)"
+      }
+    },
+    "drills": {
+      ".read": true,
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid && newData.exists() && !root.child('fpBans').child($uid).exists()",
+        ".validate": "newData.hasChildren(['name', 'at']) && newData.child('name').val() === root.child('players').child($uid).child('name').val()",
+        "name": {
+          ".validate": "newData.isString()"
+        },
+        "at": {
+          ".validate": "newData.isNumber() && newData.val() === now"
+        },
+        "r3": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 150 && newData.val() % 1 === 0 && (!data.exists() || newData.val() >= data.val())"
+        },
+        "r5": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 200 && newData.val() % 1 === 0 && (!data.exists() || newData.val() >= data.val())"
+        },
+        "rs": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 300 && newData.val() % 1 === 0 && (!data.exists() || newData.val() >= data.val())"
+        },
+        "vf": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 120 && newData.val() % 1 === 0 && (!data.exists() || newData.val() >= data.val())"
+        },
+        "vn": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 120 && newData.val() % 1 === 0 && (!data.exists() || newData.val() >= data.val())"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "friends": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        "$fid": {
+          ".write": "auth != null && auth.uid === $uid && $fid !== $uid",
+          ".validate": "newData.hasChildren(['name', 'at']) && root.child('players').child($fid).exists()",
+          "name": {
+            ".validate": "newData.isString() && newData.val().length <= 20"
+          },
+          "at": {
+            ".validate": "newData.val() === now"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
+    },
+    "presence": {
+      ".read": true,
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid",
+        ".validate": "newData.hasChildren(['at', 's'])",
+        "at": {
+          ".validate": "newData.val() === now"
+        },
+        "s": {
+          ".validate": "newData.isString() && (newData.val() === 'on' || newData.val() === 'play')"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "invites": {
+      "$to": {
+        ".read": "auth != null && auth.uid === $to",
+        "$from": {
+          ".write": "auth != null && ((auth.uid === $from && $from !== $to && !root.child('fpBans').child($from).exists() && (!newData.exists() || !data.exists() || now - data.child('at').val() >= 10000)) || (auth.uid === $to && (!newData.exists() || (data.exists() && newData.child('code').val() === data.child('code').val() && newData.child('at').val() === data.child('at').val()))))",
+          ".read": "auth != null && auth.uid === $from",
+          ".validate": "newData.hasChildren(['name', 'code', 'tc', 'color', 'v', 'at'])",
+          "name": {
+            ".validate": "newData.isString() && newData.val() === root.child('players').child($from).child('name').val()"
+          },
+          "code": {
+            ".validate": "newData.isString() && newData.val().matches(/^[A-Z0-9]{6}$/)"
+          },
+          "tc": {
+            ".validate": "newData.isString() && newData.val().length <= 8"
+          },
+          "color": {
+            ".validate": "newData.isString() && newData.val().matches(/^[wbr]$/)"
+          },
+          "v": {
+            ".validate": "newData.isString() && (newData.val() === 'std' || newData.val() === '960')"
+          },
+          "at": {
+            ".validate": "newData.isNumber() && (newData.val() === now || newData.val() === data.val())"
+          },
+          "st": {
+            ".validate": "newData.val() === 'no' && auth.uid === $to"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
       }
     }
   }

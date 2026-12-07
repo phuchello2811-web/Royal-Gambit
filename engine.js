@@ -218,6 +218,8 @@ const Engine = (() => {
           lines = [];
           try {
             if (fresh) worker.postMessage('ucinewgame');
+            // Cờ 960: quyền nhập thành ghi bằng chữ cột (Shredder-FEN) → bật UCI_Chess960, nhập thành dạng "Vua ăn Xe"
+            worker.postMessage('setoption name UCI_Chess960 value ' + /[A-Ha-h]/.test(String(fen).split(' ')[2] || ''));
             worker.postMessage('position fen ' + fen);
             worker.postMessage('setoption name Skill Level value ' + (skill != null ? Math.max(0, Math.min(20, skill)) : 20));
             worker.postMessage('setoption name MultiPV value ' + multipv); // luôn đặt lại: tuỳ chọn của Stockfish giữ nguyên giữa các lệnh

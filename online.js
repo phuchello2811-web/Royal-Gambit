@@ -58,6 +58,7 @@ const Online = (() => {
   let arbWon = false;      // trọng tài đã xử mình thắng: kênh thông lại thì báo cho đối thủ
   let oppKnown = false;    // đã nhận được lời chào của đối thủ
   let tcValue = 'none';    // thời gian của ván đang đánh (chủ phòng quyết định, gửi kèm lệnh 'start')
+  let startPos = null;     // Cờ 960: FEN thế xuất phát (chủ phòng bốc, gửi kèm lệnh 'start'); null = cờ thường
   let clk = null;          // { base, inc, w, b, turn, at }: giờ còn lại (ms); at = lúc bắt đầu đếm lượt hiện tại (0 = đang dừng)
   let clkTimer = null;
   const hooks = { fail: null };
@@ -300,7 +301,7 @@ const Online = (() => {
         if (arbWon) send({ t: 'forfeit' });
         sendSync();
         // Chủ phòng đã vào ván ngay lúc khách chuyển đường: lệnh 'start' có thể đã mất, gửi lại (khách đang đánh thì bỏ qua)
-        if (isHost && !game.history.length) send({ t: 'start', color: opposite(color), tc: tcValue, gid: arbBase });
+        if (isHost && !game.history.length) send({ t: 'start', color: opposite(color), tc: tcValue, gid: arbBase, ...(startPos ? { fen: startPos } : {}) });
       }
       // Trạng thái kết nối mạng thật (ICE): 'failed' / 'closed' = nối thẳng đã chết (đổi Wi-Fi sang 4G…)
       const pc = c.peerConnection;
@@ -421,7 +422,9 @@ const Online = (() => {
     const mine = pref === 'r' ? (Math.random() < 0.5 ? 'w' : 'b') : pref;
     const tcv = search ? search.tc : pickedTc();
     arbBase = randomId();
-    send({ t: 'start', color: opposite(mine), tc: tcv, gid: arbBase });
+    // Cờ 960 chỉ có ở phòng bạn bè (tìm trận / contest luôn là cờ thường)
+    startPos = !search && Profile.prefs().hostVariant === '960' ? Chess.fen960() : null;
+    send({ t: 'start', color: opposite(mine), tc: tcv, gid: arbBase, ...(startPos ? { fen: startPos } : {}) });
     begin(mine, tcv);
   }
 
@@ -454,7 +457,8 @@ const Online = (() => {
     sentDraw = sentRematch = false;
     startedAt = Date.now();
     $('rematch').hidden = !!contestId; // ván contest: không chơi lại với cùng đối thủ, web tự ghép ván sau
-    game.reset();
+    if (search) startPos = null;
+    if (startPos) game.load(startPos); else game.reset(); // chơi lại ván Cờ 960: giữ thế xuất phát của ván trước
     startRatedGame();
     flipped = color === 'b';
     clearSelection();
@@ -467,7 +471,7 @@ const Online = (() => {
     if (typeof FairPlay !== 'undefined') FairPlay.gameStart();
     if (!oppKnown) askWho();
     else if (again) sendHello(conn, false); // chơi lại: gửi Elo / exp vừa đổi sau ván trước để đối thủ tính đúng
-    chat(null, `Bắt đầu ván mới – bạn cầm quân ${COLOR_NAME[color]}.` + (contestId ? ' Ván này tính điểm Contest.' : ''));
+    chat(null, `Bắt đầu ván mới – bạn cầm quân ${COLOR_NAME[color]}.` + (contestId ? ' Ván này tính điểm Contest.' : '') + (startPos ? ' Biến thể: Cờ 960 (không tính Elo).' : ''));
     if (conn && conn.relay && !again) chat(null, 'Hai mạng không nối thẳng được với nhau nên ván này đi qua máy chủ dự phòng (nước đi có thể chậm hơn một chút).');
     if (clk) chat(null, clk.inc ? `Đồng hồ: ${clk.base / 60000} phút mỗi bên, cộng ${clk.inc / 1000} giây mỗi nước.` : `Đồng hồ: ${clk.base / 60000} phút mỗi bên.`);
   }
@@ -482,6 +486,12 @@ const Online = (() => {
     if (!ONLINE_TCS.includes(v) || v === 'none') return null;
     const [m, s] = v.split('+').map(Number);
     return { base: m * 1000, inc: (s || 0) * 1000 };
+  }
+  // Chỉ nhận FEN đúng là một trong 960 thế xuất phát (gói tin lạ / đối thủ sửa code thì về cờ thường)
+  function valid960(fen) {
+    if (typeof fen !== 'string' || fen.length > 100) return null;
+    for (let n = 0; n < 960; n++) if (Chess.fen960(n) === fen) return fen;
+    return null;
   }
   function pickedTc() {
     const v = Profile.prefs().onlineTc;
@@ -594,6 +604,7 @@ const Online = (() => {
         }
         if (isHost && waitHello && state !== 'playing') {
           if (ct && d.contest !== ct) return reject(conn, 'contest');
+          if (ct && search.contest.opp && opp.uid && opp.uid !== search.contest.opp) return reject(conn, 'contest'); // Hệ Thuỵ Sĩ: không phải đối thủ được ghép
           startAsHost();
         }
         render();
@@ -654,6 +665,7 @@ const Online = (() => {
       case 'start': // giữa ván không nhận lệnh bắt đầu lại (gói tin lạc / đối thủ sửa code)
         if (!isHost && state !== 'playing' && (d.color === 'w' || d.color === 'b')) {
           arbBase = /^[a-z0-9]{12,32}$/.test(d.gid || '') ? d.gid : ''; // chủ phòng bản cũ: không có trọng tài
+          startPos = valid960(d.fen);
           begin(d.color, ONLINE_TCS.includes(d.tc) ? d.tc : 'none');
         }
         break;
@@ -967,11 +979,11 @@ const Online = (() => {
     try { if (l.length) localStorage.setItem(JUDGE_KEY, JSON.stringify(l.slice(-5))); else localStorage.removeItem(JUDGE_KEY); } catch {}
   }
   function markJudge() {
-    if (!arbOn() || result || game.history.length < 2) return;
+    if (!arbOn() || result || game.history.length < 2 || startPos) return; // Cờ 960 không tính Elo: không cần phân xử
     const ct = contestId && typeof contestById !== 'undefined' ? contestById.get(contestId) : null;
     const l = readJudge().filter(x => x.gid !== arb.gid);
     l.push({ gid: arb.gid, uid: Profile.uid(), oppUid: opp.uid, opp: opp.name, oppElo: opp.elo, plies: game.history.length, at: Date.now(), startedAt,
-      contest: ct ? { id: ct.id, name: ct.name, start: ct.start, end: ct.end } : null });
+      contest: ct ? { id: ct.id, name: ct.name, start: ct.start, end: ct.end, format: ct.format, rounds: ct.rounds, streak: ct.streak } : null });
     writeJudge(l);
   }
   function unmarkJudge() {
@@ -999,12 +1011,12 @@ const Online = (() => {
     if (search && search.queue) queueLeave(search);
     if (!inGame()) return;
     send({ t: 'bye' });
-    if (game.history.length < 2) return;
+    if (game.history.length < 2 || startPos) return; // Cờ 960 không tính Elo nên không ghi thua
     try {
       const ct = contestId && typeof contestById !== 'undefined' ? contestById.get(contestId) : null;
       localStorage.setItem(PENDING_KEY, JSON.stringify({
         uid: Profile.uid(), oppElo: opp.elo, opp: opp.name, at: Date.now(), startedAt,
-        contest: ct ? { id: ct.id, name: ct.name, start: ct.start, end: ct.end } : null,
+        contest: ct ? { id: ct.id, name: ct.name, start: ct.start, end: ct.end, format: ct.format, rounds: ct.rounds, streak: ct.streak } : null,
       }));
     } catch {}
   }
@@ -1046,6 +1058,7 @@ const Online = (() => {
     stopClockTimer();
     clk = null;
     tcValue = 'none';
+    startPos = null;
     killPeer();
     contestId = null;
     color = result = offer = null;
@@ -1201,7 +1214,8 @@ const Online = (() => {
     el.textContent = others > 0 ? `Đang tìm trong ${range} · ${others} người khác đang tìm` : `Đang tìm trong ${range}`;
   }
 
-  // contest: null (tìm trận thường) hoặc { id, end } (tìm trận trong contest: tìm liên tục tới hết giờ contest)
+  // contest: null (tìm trận thường) hoặc { id, end, tc? } (tìm trận trong contest: tìm liên tục tới hết giờ contest).
+  // Hệ Thuỵ Sĩ thêm { room, opp, until, label }: phòng chờ riêng của cặp đấu vòng này, chờ đúng đối thủ tới hạn until.
   async function findMatch(contest = null) {
     if (state !== 'idle') return false;
     if (typeof FairPlay !== 'undefined' && FairPlay.selfBanned()) {
@@ -1211,14 +1225,14 @@ const Online = (() => {
     if (contest && Date.now() >= contest.end) { info('Contest đã kết thúc.'); return false; }
     info('');
     const now = Date.now();
-    const tc = contest ? CONTEST_TC : pickedTc();
+    const tc = contest ? (ONLINE_TCS.includes(contest.tc) && contest.tc !== 'none' ? contest.tc : CONTEST_TC) : pickedTc();
     const s = search = {
-      lobby: PREFIX + (contest ? 'ct-' + contest.id : tc === 'none' ? 'mm-main' : 'mm-' + tc.replace('+', '-')),
-      contest, tc, started: now, until: contest ? contest.end : now + SEARCH_LIMIT,
+      lobby: PREFIX + (contest ? 'ct-' + (contest.room || contest.id) : tc === 'none' ? 'mm-main' : 'mm-' + tc.replace('+', '-')),
+      contest, tc, started: now, until: contest ? Math.min(contest.until || contest.end, contest.end) : now + SEARCH_LIMIT,
     };
     isHost = false;
     setState('searching');
-    $('searchLabel').textContent = contest ? 'Đang tự ghép cặp contest…' : `Đang tìm đối thủ · ${TC_TEXT[tc]}…`;
+    $('searchLabel').textContent = contest ? (contest.label || 'Đang tự ghép cặp contest…') : `Đang tìm đối thủ · ${TC_TEXT[tc]}…`;
     $('searchTime').textContent = '0:00';
     if ($('searchElo')) $('searchElo').textContent = contest ? '' : `Elo của bạn: ${Profile.me().elo}`;
     s.tick = setInterval(() => {
@@ -1227,7 +1241,8 @@ const Online = (() => {
     }, 1000);
     s.expire = setTimeout(() => {
       if (search !== s) return;
-      if (contest) fail('Contest đã kết thúc.', 'ended');
+      if (contest && contest.opp && Date.now() < contest.end) fail('Đối thủ vòng này không vào trận.', 'noshow');
+      else if (contest) fail('Contest đã kết thúc.', 'ended');
       else fail('Chưa tìm được đối thủ. Hãy thử lại sau ít phút hoặc rủ bạn bè cùng bấm Tìm trận.', 'timeout');
     }, Math.max(0, s.until - now));
     try { await loadLib(); } catch { if (search === s) fail('Không tải được thư viện kết nối. Kiểm tra mạng Internet.'); return true; }
@@ -1371,7 +1386,7 @@ const Online = (() => {
   function status() {
     if (state === 'idle') return { text: 'Sẵn sàng đấu Online' };
     if (state === 'connecting') return { text: 'Đang kết nối…', cls: 'thinking' };
-    if (state === 'searching') return { text: search && search.contest ? 'Đang tự ghép cặp contest…' : 'Đang tìm đối thủ…', cls: 'thinking' };
+    if (state === 'searching') return { text: search && search.contest ? (search.contest.label || 'Đang tự ghép cặp contest…') : 'Đang tìm đối thủ…', cls: 'thinking' };
     if (state === 'waiting') return { text: 'Đang chờ đối thủ vào phòng…', cls: 'thinking' };
     if (result) return { text: result.text, cls: 'over' };
     const s = game.status();
@@ -1556,7 +1571,7 @@ const Online = (() => {
   });
 
   return {
-    join, leave, canMove, sendMove, status, player, outcome, inGame, findMatch, myColor: () => color, pairFor,
+    join, leave, create, roomCode: () => (isHost && (state === 'waiting' || state === 'connecting') ? code : ''), canMove, sendMove, status, player, outcome, inGame, findMatch, myColor: () => color, pairFor,
     clock: clockView, TCS: ONLINE_TCS, pickedTc,
     idle: () => state === 'idle',
     searching: () => state === 'searching',

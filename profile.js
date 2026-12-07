@@ -1234,9 +1234,16 @@ const Profile = (() => {
     return call(`${db}/${path}.json?auth=${t}`, opts);
   }
 
+  // Truy vấn có lọc (orderBy / equalTo…), query là chuỗi đã mã hoá, vd 'orderBy=%22name%22&equalTo=%22An%22'
+  async function dbQuery(path, query) {
+    if (!auth) return call(`${db}/${path}.json?${query}`, { method: 'GET' });
+    const t = await token();
+    return call(`${db}/${path}.json?${query}&auth=${t}`, { method: 'GET' });
+  }
+
   return {
     me: () => me,
-    uid, dbCall,
+    uid, dbCall, dbQuery,
     remote,
     signedIn: () => signedIn,
     isGuest, enterGuest, loginGoogle, resumeGoogle, preloadGoogle, inAppBrowser, inAppName, chooseName, cancelGoogle, canEmail, getEmailNotify, setEmailNotify, notifyEmail,
