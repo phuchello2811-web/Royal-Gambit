@@ -851,16 +851,18 @@ const Profile = (() => {
 
   // by: 'exp' (rank) hoặc 'elo'. Firebase: 100 người cao nhất theo trường đó (cần .indexOn, đã có trong firebase-rules.json)
   async function leaderboard(by = 'exp') {
-    let rows, photosMap = {}, titlesData = {};
+    let rows, photosMap = {}, titlesData = {}, bans = {};
     if (remote) {
-      const [r, ph, ti] = await Promise.all([
+      const [r, ph, ti, fb] = await Promise.all([
         call(`${db}/players.json?orderBy=%22${by === 'elo' ? 'elo' : 'exp'}%22&limitToLast=100`)
           .catch(e => by === 'elo' ? call(`${db}/players.json?orderBy=%22exp%22&limitToLast=100`) : Promise.reject(e)),
         photos(),
         titlesMap(),
+        call(`${db}/fpBans.json`).catch(() => null), // tài khoản bị khoá do gian lận (fair-play): ẩn khỏi bảng xếp hạng
       ]);
       photosMap = ph;
       titlesData = ti || {};
+      bans = fb || {};
       rows = Object.entries(r || {}).map(([uid, p]) => ({ ...p, uid, me: !!auth && uid === auth.uid }));
     } else {
       photosMap = await photos();
@@ -868,7 +870,7 @@ const Profile = (() => {
       rows = Object.entries(read(USERS_KEY, {})).map(([key, p]) => ({ ...p, uid: key, me: key === localKey }));
     }
     return rows
-      .filter(p => p && (p.games > 0 || p.eloGames > 0) && typeof p.name === 'string')
+      .filter(p => p && (p.games > 0 || p.eloGames > 0) && typeof p.name === 'string' && !bans[p.uid])
       .map(p => ({
         uid: p.uid, name: p.name.slice(0, 20), exp: Number(p.exp) || 0, elo: Number(p.elo) || START_ELO,
         games: p.games, wins: p.wins || 0, draws: p.draws || 0, losses: p.losses || 0,

@@ -93,6 +93,7 @@ Chế độ Online cần mạng Internet. Hai trình duyệt kết nối trực 
 | `tools/make-frames.js` | Vẽ các khung avatar (img/frames/): `node tools/make-frames.js` |
 | `tools/make-art-skins.js` | Tạo 5 bộ quân vẽ riêng (ice, fire, gold, forest, galaxy): `node tools/make-art-skins.js` |
 | `online.js` | Chế độ chơi online (PeerJS / WebRTC), gồm tìm trận tự động |
+| `fairplay.js` | Fair-play: khoá tab khác khi đang đấu Online, theo dõi rời trang, chấm độ trùng máy của đối thủ, báo cáo và khoá xếp hạng (Admin › Fair-play) |
 | `contest.js` | Contest: tạo (admin), đăng ký, cộng điểm, bảng điểm, huy chương |
 | `profile.js` | Tài khoản, hồ sơ, rank (exp và sao), Elo và lịch sử Elo, ảnh đại diện, bảng xếp hạng |
 | `config.js` | Cấu hình Firebase cho tài khoản và bảng xếp hạng toàn thế giới |
@@ -182,7 +183,7 @@ Các hằng số Elo (K, Elo khởi điểm, các mức trình độ, Elo của 
 
 - **ADMIN** là tên đăng nhập của chủ web (so sánh không phân biệt hoa thường). Chỉ tài khoản này cấp / thu hồi được quyền admin cho người khác và có bảng quản trị đầy đủ (thêm khung avatar và CSV).
 - Người được cấp quyền có nhãn **Admin** trong trang hồ sơ, ai bấm vào hồ sơ cũng thấy (giống nhãn Chủ web; không hiện ở bảng xếp hạng, ván đấu hay contest). Họ cũng thấy tab **Admin**, nhưng chỉ có **mute chat**, **cấp / gỡ danh hiệu** và **thông báo toàn web** (kể cả gửi về Gmail); không mute được admin khác và chủ web, không đổi được danh hiệu của chủ web.
-- Người được cấp quyền là **admin**: có bảng phân tích Stockfish 19, dùng vẫn được tính Elo và rank; nút **Gợi ý** (Stockfish 16) và **Đi lại** khi đấu máy thì vẫn làm ván không tính Elo như mọi người. Ván Online không có Gợi ý cho admin lẫn người thường; admin và chủ web thấy bảng phân tích Stockfish 19, kể cả khi đang đánh Online. Admin mới được cấp quyền chỉ cần vào lại tab Online (hoặc tải lại trang) là thấy nút.
+- Người được cấp quyền là **admin**: có bảng phân tích Stockfish 19, dùng vẫn được tính Elo và rank; nút **Gợi ý** (Stockfish 16) và **Đi lại** khi đấu máy thì vẫn làm ván không tính Elo như mọi người. Ván Online không có Gợi ý cho admin lẫn người thường; admin và chủ web thấy bảng phân tích Stockfish 19, kể cả khi đang đánh Online. **Thanh đánh giá** bên cạnh bàn cờ chỉ hiện khi xem lại / phân tích ván đã xong, với mọi người kể cả admin (đang đánh với máy, 2 người hay Online đều ẩn). Admin mới được cấp quyền chỉ cần vào lại tab Online (hoặc tải lại trang) là thấy nút.
 - **Hãy tự đăng ký tài khoản `ADMIN` trước khi gửi link web cho ai**, vì ai đăng ký tên này trước sẽ là chủ web. Tên bắt đầu bằng `admin` (ví dụ `admin2`, `Admin_VN`) bị chặn với mọi người khác để không ai mạo danh.
 - Tên đăng nhập luôn duy nhất: `ADMIN`, `Admin` và `admin` là cùng một tên.
 - Chế độ Firebase: quyền admin lưu ở `/admins/<uid>`, danh sách này công khai để mọi người thấy nhãn trong hồ sơ, còn luật server chỉ cho tài khoản có email `admin@rg-user.app` ghi vào đó, nên không ai tự cấp quyền cho mình được. **Nếu bạn đã dán luật cũ thì phải dán lại toàn bộ `firebase-rules.json` mới rồi bấm Publish.** Nếu đổi tên chủ web (hằng số `OWNER` trong `profile.js`) thì sửa luôn email `admin@rg-user.app` trong `firebase-rules.json` cho khớp.
@@ -287,6 +288,18 @@ Muốn đăng luôn luật cơ sở dữ liệu từ máy: `firebase deploy --on
 
 Bộ quân cờ `pieces/` là bộ *cburnett* của Colin M.L. Burnett, phát hành theo giấy phép GPLv2+ (lấy từ [lichess-org/lila](https://github.com/lichess-org/lila)).
 
+## Fair-play (chống gian lận)
+
+File `fairplay.js`. Web là trang tĩnh, hai người chơi nối thẳng với nhau, nên chống gian lận gồm nhiều lớp nhỏ thay vì một máy chủ theo dõi:
+
+- **Khoá tab khác:** đang có ván Online thì mọi tab Royal Gambit khác trên cùng trình duyệt bị che lại (không dùng Gợi ý, chơi với máy, phân tích song song). Phím tắt ở tab đó cũng bị chặn.
+- **Theo dõi rời trang:** trong ván Online, web đếm số lần rời tab / cửa sổ, số lần rời lúc đang tới lượt và số lần "rời ≥ 3 giây rồi quay lại đi ngay trong 2,5 giây". Lần đầu rời trang lúc tới lượt, người chơi được nhắc trong khung chat. Số liệu gửi kèm mỗi nước đi cho máy đối thủ.
+- **Chấm độ trùng máy:** sau ván Online, Stockfish 19 vốn đã phân tích cả ván (Sổ luyện lỗi). Máy của **mỗi người chấm nước của đối thủ** (người gian lận không sửa được máy người khác): tỉ lệ trùng nước tốt nhất, độ chính xác so với Elo, số nước sai, độ đều của thời gian suy nghĩ, số lần rời trang. Bỏ qua khai cuộc, nước bắt buộc và thế cờ đã thắng / thua rõ (|đánh giá| ≥ 8). Nghi vấn cao thì tự gửi báo cáo cho admin (kèm PGN).
+- **Báo cáo tay:** nút **Báo cáo gian lận** trong ván Online (cần đăng nhập). Mỗi người tối đa 1 báo cáo / 30 giây.
+- **Admin › Fair-play:** danh sách người bị báo cáo, mức nghi vấn, số người báo, độ trùng máy trung bình, từng báo cáo (sao chép PGN để Nhập ván phân tích lại). Admin bấm **Khoá xếp hạng** / **Gỡ khoá**. Người bị khoá: không ghi được Elo / exp / điểm contest, không vào hàng đợi tìm trận (vẫn chơi phòng riêng không tính Elo), bị ẩn khỏi bảng xếp hạng; ván gặp họ không tính Elo cho cả hai bên. Admin không khoá được admin khác và chủ web.
+- Firebase: `fpReports` (chỉ admin đọc), `fpBans` (công khai, chỉ admin ghi), `fpLast` (giới hạn tốc độ báo cáo). **Phải dán lại toàn bộ `firebase-rules.json` mới rồi bấm Publish.**
+- Giới hạn: không lớp nào tuyệt đối (ví dụ dùng máy ở thiết bị khác). Một báo cáo tự động chưa đủ kết luận; nên xem nhiều ván, nhiều người báo trước khi khoá.
+
 ## Trợ lý Royal Gambit: máy chủ
 
 Phần trò chuyện của Trợ lý dùng mô hình ngôn ngữ Gemini 3.5 Flash-Lite (`gemini-3.5-flash-lite`) của Google qua một **Cloudflare Worker** (miễn phí 100.000 lượt / ngày). Web là trang tĩnh nên không được để khoá API trong code; Worker giữ khoá giúp.
@@ -296,15 +309,17 @@ Phần trò chuyện của Trợ lý dùng mô hình ngôn ngữ Gemini 3.5 Flas
 - `tools/ai-worker.js` › `TOOLS`: các công cụ AI được tự gọi. Trình duyệt người chơi thực hiện chúng (`assistant.js` › `runTool`): `search_knowledge` (Thư viện kiến thức), `get_player_profile`, `get_recent_games` (kèm nước sai và FEN), `review_game` (Stockfish 19 chấm cả ván, trả về các khoảnh khắc quyết định), `get_current_position`, `analyse_position` (Stockfish 19 trên máy người chơi + Lichess cloud eval), `endgame_tablebase` (bảng tàn cuộc Lichess, ≤ 7 quân), `search_wikipedia` (Wikipedia tiếng Việt / tiếng Anh). Nhờ vậy trợ lý dựa vào máy phân tích thật thay vì tự đoán biến cờ. **Sửa `COACH` / `TOOLS` thì phải dán lại code vào Worker và bấm Deploy.**
 - `knowledge.js`: Thư viện kiến thức. Thêm bài ở đây là trợ lý tra được ngay.
 
-1. **Chọn nơi chạy mô hình** (một trong hai):
+1. **Chọn nơi chạy mô hình** (dùng được nhiều nguồn cùng lúc; Worker thử lần lượt **Gemini → Z.ai GLM → Workers AI**, nguồn trước hỏng / hết hạn mức thì tự chuyển sang nguồn sau):
    - **Gemini API của Google:** vào [Google AI Studio](https://aistudio.google.com) › **Get API key** › Create API key. Mô hình mặc định `gemini-3.5-flash-lite` có **gói miễn phí** (giới hạn số lượt mỗi phút / mỗi ngày; đông người hỏi thì có người gặp "Máy chủ AI đang bận"). Muốn nhiều lượt hơn thì bật thanh toán (Paid tier) cho project trong AI Studio. Lưu ý: ở gói miễn phí, Google có thể dùng nội dung gửi lên để cải thiện sản phẩm. Kiểm tra giá và hạn mức mới nhất trong AI Studio.
+   - **Z.ai GLM (dự phòng):** vào [z.ai](https://z.ai) › API Keys › tạo khoá. Mô hình mặc định `glm-4.7-flash` (miễn phí). Chỉ dùng khi mọi khoá Gemini đều không dùng được.
    - **Workers AI của Cloudflare:** không cần khoá Gemini; Worker chạy `@cf/zai-org/glm-4.7-flash` ngay trên Cloudflare, có hạn mức miễn phí mỗi ngày rồi mới tính tiền.
 2. **Tạo Worker:** [dash.cloudflare.com](https://dash.cloudflare.com) › Workers & Pages › Create › Create Worker › đặt tên (ví dụ `royal-gambit-ai`) › Deploy › **Edit code** › xoá hết, dán toàn bộ `tools/ai-worker.js` › **Deploy**.
 3. **Cài biến:** Worker › Settings › Variables and Secrets:
    - `ALLOWED_ORIGINS` (Text) = địa chỉ web, ví dụ `https://phuchello2811-web.github.io` (không có đường dẫn phía sau; thêm `,http://localhost:8000` nếu chạy thử trên máy).
-   - Cách Gemini: `GEMINI_API_KEY` (**Secret**) = khoá Gemini API. Tuỳ chọn (Text): `MODEL` (đổi mô hình), `THINKING` = `low` / `medium` / `high` (suy nghĩ kỹ hơn nhưng chậm và tốn token hơn; mặc định để mức của mô hình), `FALLBACK_MODEL` (mô hình dự phòng khi quá tải, mặc định `gemini-flash-lite-latest`, đặt `none` để tắt).
-   - Cách Workers AI: Settings › Bindings › Add › **Workers AI**, tên biến `AI` (không đặt `GEMINI_API_KEY`).
-4. Mở địa chỉ Worker (dạng `https://royal-gambit-ai.<tên>.workers.dev`) trên trình duyệt: thấy `{"ok":true,...,"model":"gemini-3.5-flash-lite"}` là xong. Dán địa chỉ đó vào `aiApi` trong `config.js` rồi đẩy web lên.
+   - Gemini, **tối đa 10 khoá** (mỗi khoá một **Secret**): `GEMINI_API_KEY`, `GEMINI_API_KEY_2`, `GEMINI_API_KEY_3` … `GEMINI_API_KEY_10` (hoặc một secret `GEMINI_API_KEYS` chứa nhiều khoá cách nhau dấu phẩy). Hạn mức miễn phí tính theo **project**, nên tạo khoá ở nhiều project / tài khoản Google khác nhau mới cộng dồn được. Mỗi lượt bắt đầu từ một khoá khác; khoá báo 429 (hết hạn mức) nghỉ 60 giây, khoá sai / bị thu hồi nghỉ 10 phút, Worker chuyển ngay sang khoá kế tiếp. Tuỳ chọn (Text): `MODEL` (đổi mô hình), `THINKING` = `low` / `medium` / `high` (suy nghĩ kỹ hơn nhưng chậm và tốn token hơn; mặc định để mức của mô hình), `FALLBACK_MODEL` (mô hình dự phòng khi quá tải, mặc định `gemini-flash-lite-latest`, đặt `none` để tắt).
+   - Z.ai GLM, **2 khoá** (Secret): `ZAI_API_KEY_1`, `ZAI_API_KEY_2`. Tuỳ chọn (Text): `ZAI_MODEL` (mặc định `glm-4.7-flash`), `ZAI_BASE` (tài khoản GLM Coding Plan thì đặt `https://api.z.ai/api/coding/paas/v4`).
+   - Workers AI (dự phòng cuối, nên thêm): Settings › Bindings › Add › **Workers AI**, tên biến `AI`.
+4. Mở địa chỉ Worker (dạng `https://royal-gambit-ai.<tên>.workers.dev`) trên trình duyệt: thấy `{"ok":true,...,"sources":{"gemini":{"keys":10,...},"zai":{"keys":2,...}}}` là xong (chỉ hiện số khoá đã nạp và số khoá đang nghỉ, không bao giờ hiện khoá). Dán địa chỉ đó vào `aiApi` trong `config.js` rồi đẩy web lên.
 
 Worker chỉ nhận yêu cầu từ các địa chỉ trong `ALLOWED_ORIGINS`, mỗi IP tối đa 20 lượt gọi mỗi phút (một câu hỏi thường cần 2–3 lượt vì AI tra công cụ), hội thoại tối đa 40 tin và 60.000 ký tự, chỉ các công cụ trong `TOOLS`; mô hình, số chữ trả lời và câu dặn "chỉ nói về cờ vua" do Worker quyết định nên trang web không đổi được. Lưu ý: `ALLOWED_ORIGINS` chặn được web khác dùng ké trên trình duyệt, nhưng ai biết địa chỉ Worker vẫn gọi trực tiếp được (trong giới hạn 20 lượt / phút / IP), vì vậy đừng bật mô hình tính tiền mà không đặt hạn mức chi tiêu trong Google AI Studio / Cloud Billing và Cloudflare.
 
