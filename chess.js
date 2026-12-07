@@ -1,5 +1,8 @@
 // Engine cờ vua: luật đầy đủ (nhập thành, bắt tốt qua đường, phong cấp,
 // chiếu, chiếu hết, hết nước đi, luật 50 nước, lặp lại 3 lần, không đủ quân).
+// Hỗ trợ Cờ 960 (Fischer Random): FEN có quyền nhập thành ghi bằng chữ cột của Xe (Shredder-FEN, vd "HAha")
+// thì bật luật 960: nhập thành = Vua tới c/g, Xe tới d/f; nước nhập thành mã hoá là "Vua ăn Xe của mình"
+// (to = ô Xe, giống UCI_Chess960 của Stockfish). Cờ thường giữ cách cũ (to = ô Vua đến).
 // Bàn cờ là mảng 64 ô: index 0 = a8, 7 = h8, 56 = a1, 63 = h1.
 // Quân cờ là chuỗi 2 ký tự: màu ('w' | 'b') + loại ('K','Q','R','B','N','P').
 
@@ -29,10 +32,28 @@ class Chess {
       this.board[i++] = (ch === ch.toUpperCase() ? 'w' : 'b') + ch.toUpperCase();
     }
     this.turn = parts[1] || 'w';
-    this.castling = {
-      wK: castle.includes('K'), wQ: castle.includes('Q'),
-      bK: castle.includes('k'), bQ: castle.includes('q'),
-    };
+    this.castling = { wK: false, wQ: false, bK: false, bQ: false };
+    this.castleRook = { wK: -1, wQ: -1, bK: -1, bQ: -1 }; // ô của Xe dùng để nhập thành (không đổi trong ván)
+    this.c960 = /[A-Ha-h]/.test(castle);
+    for (const ch of castle === '-' ? '' : castle) {
+      const color = ch === ch.toUpperCase() ? 'w' : 'b';
+      const row = color === 'w' ? 56 : 0;
+      const k = this.board.indexOf(color + 'K');
+      if (k < row || k > row + 7) continue;
+      let side, rook = -1;
+      if ('KQkq'.includes(ch)) { // Xe ngoài cùng ở phía đó
+        side = ch.toUpperCase();
+        if (side === 'K') { for (let c = 7; c > (k & 7); c--) if (this.board[row + c] === color + 'R') { rook = row + c; break; } }
+        else for (let c = 0; c < (k & 7); c++) if (this.board[row + c] === color + 'R') { rook = row + c; break; }
+      } else {
+        rook = row + FILES.indexOf(ch.toLowerCase());
+        side = (rook & 7) > (k & 7) ? 'K' : 'Q';
+        if (this.board[rook] !== color + 'R') rook = -1;
+      }
+      if (rook < 0) continue;
+      this.castling[color + side] = true;
+      this.castleRook[color + side] = rook;
+    }
     this.ep = parts[3] && parts[3] !== '-' ? sqIndex(parts[3]) : -1;
     this.halfmove = Number(parts[4]) || 0;
     this.fullmove = Number(parts[5]) || 1;
@@ -69,9 +90,34 @@ class Chess {
       }
       rows.push(row + (empty || ''));
     }
-    const k = this.castling;
-    const cast = (k.wK ? 'K' : '') + (k.wQ ? 'Q' : '') + (k.bK ? 'k' : '') + (k.bQ ? 'q' : '') || '-';
-    return `${rows.join('/')} ${this.turn} ${cast} ${this.ep >= 0 ? sqName(this.ep) : '-'} ${this.halfmove} ${this.fullmove}`;
+    return `${rows.join('/')} ${this.turn} ${this.castleStr()} ${this.ep >= 0 ? sqName(this.ep) : '-'} ${this.halfmove} ${this.fullmove}`;
+  }
+
+  // Phần quyền nhập thành của FEN: "KQkq" (cờ thường) hoặc chữ cột của Xe (Cờ 960)
+  castleStr() {
+    const k = this.castling, r = this.castleRook || {};
+    if (!this.c960) return (k.wK ? 'K' : '') + (k.wQ ? 'Q' : '') + (k.bK ? 'k' : '') + (k.bQ ? 'q' : '') || '-';
+    const f = (key, up) => k[key] && r[key] >= 0 ? (up ? FILES[r[key] & 7].toUpperCase() : FILES[r[key] & 7]) : '';
+    return f('wK', true) + f('wQ', true) + f('bK', false) + f('bQ', false) || '-';
+  }
+
+  // Thế xuất phát Cờ 960 theo số thứ tự Scharnagl 0–959 (518 = thế cờ thường). Trả về FEN (Shredder-FEN).
+  static fen960(n = Math.floor(Math.random() * 960)) {
+    n = ((Math.floor(n) % 960) + 960) % 960;
+    const row = Array(8).fill(null);
+    let x = n;
+    row[[1, 3, 5, 7][x % 4]] = 'B'; x = Math.floor(x / 4);
+    row[[0, 2, 4, 6][x % 4]] = 'B'; x = Math.floor(x / 4);
+    const empty = () => row.map((p, i) => (p ? -1 : i)).filter(i => i >= 0);
+    row[empty()[x % 6]] = 'Q'; x = Math.floor(x / 6);
+    const KN = [[0, 1], [0, 2], [0, 3], [0, 4], [1, 2], [1, 3], [1, 4], [2, 3], [2, 4], [3, 4]][x];
+    const e = empty();
+    row[e[KN[0]]] = 'N'; row[e[KN[1]]] = 'N';
+    const [r1, k, r2] = empty();
+    row[r1] = 'R'; row[k] = 'K'; row[r2] = 'R';
+    const back = row.join('');
+    const cast = FILES[r2].toUpperCase() + FILES[r1].toUpperCase() + FILES[r2] + FILES[r1];
+    return `${back.toLowerCase()}/pppppppp/8/8/8/8/PPPPPPPP/${back} w ${cast} - 0 1`;
   }
 
   kingSquare(color) { return this.board.indexOf(color + 'K'); }
@@ -159,16 +205,21 @@ class Chess {
     }
   }
 
+  // Nhập thành (chung cho cờ thường và Cờ 960): Vua tới cột g/c, Xe tới cột f/d. Mọi ô giữa Vua, Xe và hai ô đích
+  // phải trống (trừ chính Vua và Xe đó); Vua không đang bị chiếu, không đi qua / tới ô bị khống chế.
   _castling(moves, i, p) {
-    const color = p[0], opp = opposite(color), home = color === 'w' ? 60 : 4, b = this.board;
-    if (i !== home) return;
-    if (this.castling[color + 'K'] && !b[home + 1] && !b[home + 2] && b[home + 3] === color + 'R' &&
-        !this.isAttacked(home, opp) && !this.isAttacked(home + 1, opp) && !this.isAttacked(home + 2, opp)) {
-      moves.push({ from: home, to: home + 2, piece: p, flag: 'castleK' });
-    }
-    if (this.castling[color + 'Q'] && !b[home - 1] && !b[home - 2] && !b[home - 3] && b[home - 4] === color + 'R' &&
-        !this.isAttacked(home, opp) && !this.isAttacked(home - 1, opp) && !this.isAttacked(home - 2, opp)) {
-      moves.push({ from: home, to: home - 2, piece: p, flag: 'castleQ' });
+    const color = p[0], opp = opposite(color), b = this.board, row = color === 'w' ? 56 : 0;
+    if (i < row || i > row + 7) return;
+    for (const side of ['K', 'Q']) {
+      if (!this.castling[color + side]) continue;
+      const rf = this.castleRook[color + side];
+      if (rf < 0 || b[rf] !== color + 'R') continue;
+      const kTo = row + (side === 'K' ? 6 : 2), rTo = row + (side === 'K' ? 5 : 3);
+      const lo = Math.min(i, kTo, rf, rTo), hi = Math.max(i, kTo, rf, rTo);
+      let ok = true;
+      for (let q = lo; q <= hi && ok; q++) if (q !== i && q !== rf && b[q]) ok = false;
+      for (let q = Math.min(i, kTo); q <= Math.max(i, kTo) && ok; q++) if (this.isAttacked(q, opp)) ok = false;
+      if (ok) moves.push({ from: i, to: this.c960 ? rf : kTo, piece: p, flag: 'castle' + side, kingTo: kTo, rookFrom: rf, rookTo: rTo });
     }
   }
 
@@ -202,18 +253,22 @@ class Chess {
   _apply(m) {
     const b = this.board, color = m.piece[0];
     const undo = { m, castling: { ...this.castling }, ep: this.ep, halfmove: this.halfmove, fullmove: this.fullmove };
-    b[m.to] = m.promotion ? color + m.promotion : m.piece;
-    b[m.from] = null;
-    if (m.flag === 'ep') b[m.to + (color === 'w' ? 8 : -8)] = null;
-    if (m.flag === 'castleK') { b[m.to - 1] = b[m.to + 1]; b[m.to + 1] = null; }
-    if (m.flag === 'castleQ') { b[m.to + 1] = b[m.to - 2]; b[m.to - 2] = null; }
+    if (m.flag === 'castleK' || m.flag === 'castleQ') {
+      const kTo = m.kingTo != null ? m.kingTo : m.to;
+      const rf = m.rookFrom != null ? m.rookFrom : (m.flag === 'castleK' ? m.to + 1 : m.to - 2);
+      const rTo = m.rookTo != null ? m.rookTo : (m.flag === 'castleK' ? m.to - 1 : m.to + 1);
+      b[m.from] = null; b[rf] = null;
+      b[kTo] = m.piece; b[rTo] = color + 'R';
+    } else {
+      b[m.to] = m.promotion ? color + m.promotion : m.piece;
+      b[m.from] = null;
+      if (m.flag === 'ep') b[m.to + (color === 'w' ? 8 : -8)] = null;
+    }
     this.ep = m.flag === 'double' ? (m.from + m.to) / 2 : -1;
     if (m.piece[1] === 'K') { this.castling[color + 'K'] = false; this.castling[color + 'Q'] = false; }
+    const cr = this.castleRook || {};
     for (const sq of [m.from, m.to]) {
-      if (sq === 63) this.castling.wK = false;
-      if (sq === 56) this.castling.wQ = false;
-      if (sq === 7) this.castling.bK = false;
-      if (sq === 0) this.castling.bQ = false;
+      for (const key of ['wK', 'wQ', 'bK', 'bQ']) if (cr[key] === sq) this.castling[key] = false;
     }
     this.halfmove = m.piece[1] === 'P' || m.captured ? 0 : this.halfmove + 1;
     if (color === 'b') this.fullmove++;
@@ -223,15 +278,21 @@ class Chess {
 
   _undo(u) {
     const m = u.m, b = this.board, color = m.piece[0];
-    b[m.from] = m.piece;
-    if (m.flag === 'ep') {
-      b[m.to] = null;
-      b[m.to + (color === 'w' ? 8 : -8)] = m.captured;
+    if (m.flag === 'castleK' || m.flag === 'castleQ') {
+      const kTo = m.kingTo != null ? m.kingTo : m.to;
+      const rf = m.rookFrom != null ? m.rookFrom : (m.flag === 'castleK' ? m.to + 1 : m.to - 2);
+      const rTo = m.rookTo != null ? m.rookTo : (m.flag === 'castleK' ? m.to - 1 : m.to + 1);
+      b[kTo] = null; b[rTo] = null;
+      b[m.from] = m.piece; b[rf] = color + 'R';
     } else {
-      b[m.to] = m.captured || null;
+      b[m.from] = m.piece;
+      if (m.flag === 'ep') {
+        b[m.to] = null;
+        b[m.to + (color === 'w' ? 8 : -8)] = m.captured;
+      } else {
+        b[m.to] = m.captured || null;
+      }
     }
-    if (m.flag === 'castleK') { b[m.to + 1] = b[m.to - 1]; b[m.to - 1] = null; }
-    if (m.flag === 'castleQ') { b[m.to - 2] = b[m.to + 1]; b[m.to + 1] = null; }
     this.castling = u.castling;
     this.ep = u.ep;
     this.halfmove = u.halfmove;
@@ -266,7 +327,9 @@ class Chess {
   // Đi một nước hợp lệ: {from, to, promotion?}. Trả về nước đi đầy đủ hoặc null.
   move({ from, to, promotion }) {
     const legal = this.legalMoves();
-    const m = legal.find(x => x.from === from && x.to === to && (x.promotion || null) === (promotion || null));
+    // Cờ 960: kéo Vua tới ô đích (c/g) thay vì lên Xe cũng là nhập thành, nếu ô đó không phải một nước Vua thường
+    const m = legal.find(x => x.from === from && x.to === to && (x.promotion || null) === (promotion || null))
+      || (this.c960 ? legal.find(x => x.from === from && x.kingTo === to && x.kingTo !== x.from) : null);
     if (!m) return null;
     let san = this._san(m, legal);
     const undo = this._apply(m);

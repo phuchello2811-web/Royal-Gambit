@@ -120,7 +120,10 @@ const Auto = {
   running: null,     // contest đang tự ghép / đang đấu
   doneAt: 0,         // lúc ván contest vừa xong
   retryAt: 0,        // tìm lỗi (mạng...) thì chờ tới lúc này mới thử lại
+  swiss: new Map(),  // Hệ Thuỵ Sĩ: contest id → { k: vòng, phase: 'idle'|'search'|'done', note, opp, searchAt, busy, retryAt }
 };
+const SWISS_WAIT = 5 * 60000;     // Hệ Thuỵ Sĩ: chờ đối thủ tới 5 phút sau giờ bắt đầu vòng…
+const SWISS_MIN_WAIT = 3 * 60000; // …và ít nhất 3 phút kể từ lúc mình vào, quá hạn thì được xử thắng
 
 const ART_SKINS = new Set(['ice', 'fire', 'gold', 'forest', 'galaxy']);
 const lowWarned = { w: false, b: false };
@@ -425,6 +428,9 @@ function buildSetup() {
   for (const btn of document.querySelectorAll('#oppSeg button')) {
     btn.addEventListener('click', () => setSelect('mode', btn.dataset.opp === 'human' ? 'none' : pickBotSide()));
   }
+  for (const btn of document.querySelectorAll('#varSeg button')) {
+    btn.addEventListener('click', () => { Profile.setPref('variant', btn.dataset.v); renderSetup(); });
+  }
   for (const btn of document.querySelectorAll('#colorSeg button')) {
     btn.addEventListener('click', () => {
       colorPick = btn.dataset.c;
@@ -451,6 +457,7 @@ function renderSetup() {
   $('customEloRow').hidden = !custom;
   if (custom) { $('customElo').value = BOT_ELO[5]; $('customEloVal').textContent = BOT_ELO[5]; }
   for (const b of document.querySelectorAll('#colorSeg button')) b.classList.toggle('on', b.dataset.c === colorPick);
+  for (const b of document.querySelectorAll('#varSeg button')) b.classList.toggle('on', b.dataset.v === variantPick());
   for (const b of document.querySelectorAll('#tcGrid .tc-chip')) b.classList.toggle('on', b.dataset.v === $('clockSel').value);
   $('botCards').hidden = human;
   $('colorRow').hidden = human;
@@ -461,13 +468,13 @@ function renderSetup() {
     const tc = TIME_CONTROLS.find(t => t[0] === ($('clockSel').value || 'none'));
     const timeText = !tc || tc[0] === 'none' ? 'không giới hạn thời gian' : `${tc[2]} ${tc[1]}`;
     if (aiColor === 'none') {
-      $('liveTitle').textContent = '2 người cùng máy';
+      $('liveTitle').textContent = '2 người cùng máy' + (game.c960 ? ' · Cờ 960' : '');
       $('liveSub').textContent = `Thay phiên nhau đi · ${timeText}`;
       setAvatar($('liveAvatar'), { pieceAv: true }, 'w');
     } else {
       const b = botOf(gameLevel);
       $('liveTitle').textContent = `Đang đấu với ${b.name} · ${BOT_ELO[gameLevel]} Elo`;
-      $('liveSub').textContent = `Bạn cầm ${COLOR_NAME[opposite(aiColor)]} · ${timeText}` + (practice ? ' · ván tập' : '');
+      $('liveSub').textContent = `Bạn cầm ${COLOR_NAME[opposite(aiColor)]} · ${timeText}` + (game.c960 ? ' · Cờ 960' : '') + (practice ? ' · ván tập' : '');
       setAvatar($('liveAvatar'), { bot: true, botPiece: b.piece }, 'b');
     }
   }
@@ -481,11 +488,18 @@ function renderOnlineLobby() {
   const r = Profile.rankOf(me.exp);
   box.innerHTML = `${rankMedalOnly(r)}<span style="color:${r.color}">${r.name}</span><b>${me.elo}</b>`;
   for (const b of document.querySelectorAll('#hostSeg button')) b.classList.toggle('on', b.dataset.c === $('hostColor').value);
+  for (const b of document.querySelectorAll('#hostVarSeg button')) b.classList.toggle('on', b.dataset.v === (Profile.prefs().hostVariant === '960' ? '960' : 'std'));
+  if (typeof Friends !== 'undefined') Friends.maybeRender();
   for (const b of document.querySelectorAll('#olTcGrid .tc-chip')) b.classList.toggle('on', b.dataset.v === Online.pickedTc());
 }
 for (const b of document.querySelectorAll('#hostSeg button')) {
   b.addEventListener('click', () => { $('hostColor').value = b.dataset.c; renderOnlineLobby(); });
 }
+for (const b of document.querySelectorAll('#hostVarSeg button')) {
+  b.addEventListener('click', () => { Profile.setPref('hostVariant', b.dataset.v); renderOnlineLobby(); });
+}
+// Biến thể của ván với máy / 2 người: 'std' (cờ thường) hoặc '960' (Fischer Random)
+const variantPick = () => (Profile.prefs().variant === '960' ? '960' : 'std');
 // Thanh kéo Elo của máy tuỳ chỉnh: chỉ đổi được trước khi bắt đầu ván (đang đánh thì bảng chọn ẩn đi), nên Elo dùng để
 // tính điểm luôn là Elo của máy lúc bắt đầu ván
 if ($('customElo')) {
@@ -738,9 +752,10 @@ function animate(m) {
     img.style.transform = '';
     img.addEventListener('transitionend', () => img.classList.remove('moving'), { once: true });
   };
-  slide(m.from, m.to);
-  if (m.flag === 'castleK') slide(m.to + 1, m.to - 1);
-  if (m.flag === 'castleQ') slide(m.to - 2, m.to + 1);
+  slide(m.from, m.kingTo != null ? m.kingTo : m.to);
+  if (m.rookFrom != null) slide(m.rookFrom, m.rookTo); // nhập thành (cả Cờ 960: Xe có thể đứng bất kỳ đâu)
+  else if (m.flag === 'castleK') slide(m.to + 1, m.to - 1);
+  else if (m.flag === 'castleQ') slide(m.to - 2, m.to + 1);
 }
 
 function renderStatus() {
@@ -1150,7 +1165,9 @@ function select(i) {
 
 function onSquare(i, dragged = false) {
   if (!canHumanMove()) return;
-  const matches = selectedMoves.filter(m => m.to === i);
+  let matches = selectedMoves.filter(m => m.to === i);
+  // Cờ 960: bấm ô đích của Vua (c/g) cũng nhập thành được, ngoài cách bấm lên Xe
+  if (!matches.length && game.c960) matches = selectedMoves.filter(m => m.kingTo === i && m.kingTo !== m.from);
   if (matches.length) {
     // "Tự phong Hậu" chỉ áp dụng khi đánh ván: bài học / câu đố có thể yêu cầu phong Mã (phong dưới cấp)
     const autoQueen = Profile.prefs().autoQueen && mode !== 'learn' && !(typeof Puzzles !== 'undefined' && Puzzles.isActive());
@@ -1484,7 +1501,8 @@ function newGame(start = true) {
   gameId++;
   thinking = false;
   practice = false;
-  game.reset();
+  if (variantPick() === '960') game.load(Chess.fen960()); // Cờ 960: mỗi ván một thế xuất phát ngẫu nhiên
+  else game.reset();
   clearSelection();
   hint = null;
   marks.clear();
@@ -1599,6 +1617,7 @@ function checkResult() {
     else if (mode === 'online' && Online.selfGame()) note = 'Ván với chính tài khoản của bạn nên không tính rank và Elo';
     else if (typeof FairPlay !== 'undefined' && FairPlay.selfBanned()) note = 'Tài khoản đang bị khoá xếp hạng do vi phạm fair-play nên ván không tính Elo';
     else if (mode === 'online' && typeof FairPlay !== 'undefined' && FairPlay.oppBanned(Online.oppUid())) note = 'Đối thủ đang bị khoá xếp hạng do vi phạm fair-play nên ván không tính rank và Elo';
+    else if (game.c960) note = 'Ván Cờ 960 không tính Elo (chơi để luyện tư duy, không cần thuộc khai cuộc)';
     else if (game.history.length < MIN_RANKED_PLIES) note = mode === 'online' ? 'Ván quá ngắn nên không tính rank và Elo' : 'Ván quá ngắn nên không tính Elo';
     else change = mode === 'online' ? Profile.record(o.score, Online.oppElo()) : Profile.recordBot(o.score, BOT_ELO[gameLevel]);
     // Ván ghép trong contest: cộng điểm contest (thắng +2, hòa +1, thua 0)
@@ -2137,7 +2156,7 @@ function showResult(o, change, note) {
       line.innerHTML = '<span class="muted">Contest</span> <b></b> <span class="delta"></span>';
       line.querySelector('b').textContent = change.contest.name;
       const d = line.querySelector('.delta');
-      d.textContent = `+${change.contest.pts} điểm`;
+      d.textContent = `+${change.contest.pts} điểm` + (change.contest.hot ? ' 🔥 chuỗi thắng' : '');
       if (change.contest.pts > 0) d.classList.add('up');
       box.appendChild(line);
     }
@@ -2145,8 +2164,12 @@ function showResult(o, change, note) {
     box.innerHTML = `<span class="muted">${note}</span>`;
   }
   const inContest = mode === 'online' && !!Online.contest();
-  if (inContest) box.insertAdjacentHTML('beforeend', `<div class="elo-line muted">Web sẽ tự ghép ván contest tiếp theo sau ${AUTO_NEXT / 1000} giây</div>`);
-  $('resultAgain').textContent = inContest ? 'Ván contest tiếp theo' : mode === 'online' ? 'Mời chơi ván mới' : 'Ván mới';
+  const swissC = inContest ? contestById.get(Online.contest()) : null;
+  if (swissC && swissC.format === 'swiss') {
+    const k = Contest.roundOf(swissC);
+    box.insertAdjacentHTML('beforeend', `<div class="elo-line muted">${k >= 0 && k + 1 < swissC.rounds ? `Vòng ${k + 2} bắt đầu lúc ${fmtDate(Contest.roundStart(swissC, k + 1))}, web sẽ tự đưa bạn vào trận` : 'Đây là vòng cuối, chờ các ván khác kết thúc để chốt kết quả'}</div>`);
+  } else if (inContest) box.insertAdjacentHTML('beforeend', `<div class="elo-line muted">Web sẽ tự ghép ván contest tiếp theo sau ${AUTO_NEXT / 1000} giây</div>`);
+  $('resultAgain').textContent = swissC && swissC.format === 'swiss' ? 'Xem bảng ghép' : inContest ? 'Ván contest tiếp theo' : mode === 'online' ? 'Mời chơi ván mới' : 'Ván mới';
   $('resultAgain').hidden = mode === 'online' && !inContest && !Online.connected();
   try { renderGameReview(o); } catch (e) { const b = $('resultReview'); if (b) b.hidden = true; }
   renderCoachResult();
@@ -2275,6 +2298,7 @@ function gameToPGN(annotated = false) {
     `[Result "${result}"]`,
   ];
   // Ván bắt đầu từ thế riêng (tàn cuộc trong Thư viện, câu đố…): ghi kèm FEN để mở lại được ở web khác
+  if (game.c960) tags.push('[Variant "Chess960"]');
   if (startFen !== START_FEN) tags.push('[SetUp "1"]', `[FEN "${startFen}"]`);
   if (rv) tags.push(`[Annotator "${Engine.name()} · Royal Gambit"]`);
   let no = 1, side = 'w';
@@ -2968,6 +2992,7 @@ async function loadProfilePage(id, fresh = false) {
     return;
   }
   renderProfilePage(p, hist);
+  if (typeof Friends !== 'undefined') Friends.profileButtons(id, p.name);
 }
 
 function renderProfileSkeleton() {
@@ -4937,8 +4962,36 @@ const CONTEST_ERRORS = {
   CLOSED: 'Contest đã bắt đầu nên đã đóng đăng ký.',
   STARTED: 'Contest đã bắt đầu nên không đổi được giờ.',
   GONE: 'Contest này không còn tồn tại.',
+  ELO: 'Giới hạn Elo không hợp lệ (0–3500, Elo tối thiểu phải nhỏ hơn tối đa).',
+  PLAYERS: 'Số người tối đa phải từ 2 đến 1000 (để trống nếu không giới hạn).',
+  ROUNDS: 'Hệ Thuỵ Sĩ cần từ 2 đến 15 vòng.',
+  ROUNDLEN: 'Mỗi vòng quá ngắn so với thời gian mỗi ván. Hãy giảm số vòng, tăng thời lượng hoặc chọn thời gian ván ngắn hơn.',
+  ELORANGE: 'Elo của bạn nằm ngoài giới hạn của contest này.',
+  FULL: 'Contest đã đủ số người tối đa.',
   NETWORK: AUTH_ERRORS.NETWORK,
 };
+
+// Nhãn contest (OFFICIAL / CẤP PHƯỜNG / CẤP THÀNH PHỐ) và tóm tắt luật thi đấu
+function contestLabelEl(c) {
+  const el = document.createElement('span');
+  if (!c.label) return el;
+  el.className = 'c-label ' + c.label;
+  el.textContent = Contest.LABELS[c.label];
+  el.title = c.label === 'official' ? 'Contest chính thức của Royal Gambit' : c.label === 'ward' ? 'Giải cờ vua cấp phường' : 'Giải cờ vua cấp thành phố';
+  return el;
+}
+function contestFormatText(c) {
+  return c.format === 'swiss' ? `Hệ Thuỵ Sĩ ${c.rounds} vòng` : 'Đấu trường' + (c.streak ? ' · thưởng chuỗi thắng' : '');
+}
+function contestRules(c) {
+  const out = [
+    ['i-clock', Contest.TC_TEXT[c.tc] + ' mỗi ván'],
+    [c.format === 'swiss' ? 'i-route' : 'i-bolt', contestFormatText(c)],
+  ];
+  if (c.minElo || c.maxElo) out.push(['i-gauge', c.minElo && c.maxElo ? `Elo ${c.minElo}–${c.maxElo}` : c.minElo ? `Elo từ ${c.minElo}` : `Elo tới ${c.maxElo}`]);
+  if (c.maxPlayers) out.push(['i-users', `Tối đa ${c.maxPlayers} người`]);
+  return out;
+}
 const contestError = err => CONTEST_ERRORS[err.message] || 'Có lỗi xảy ra, thử lại sau.';
 const PHASE_TEXT = { live: 'Đang diễn ra', upcoming: 'Mở đăng ký', ended: 'Đã kết thúc' };
 
@@ -4973,7 +5026,7 @@ async function openContests() {
   openModal('contestModal');
   showContestList();
   $('contestNote').textContent = Profile.remote
-    ? 'Đăng ký trước · đến giờ web tự ghép cặp · Thắng +2 · Hòa +1 · Thua 0 · Top 3 nhận huy chương'
+    ? 'Đăng ký trước · đến giờ web tự ghép cặp · Đấu trường hoặc Hệ Thuỵ Sĩ · Top 3 nhận huy chương'
     : 'Chế độ cục bộ: contest chỉ có trên trình duyệt này (bật bản toàn thế giới: xem README)';
   $('contestAdminBox').hidden = !Profile.isAdmin();
   $('contestPlain').textContent = Profile.isAdmin() ? '' : 'Chỉ admin mới tạo được contest.';
@@ -5068,7 +5121,8 @@ function renderContestList(rows, mine, champs = {}, stats = {}) {
         <span class="ci-side"><span class="ci-count" data-id="${c.id}"></span><span class="ci-people"><svg class="ic"><use href="#i-users"/></svg>${st.players}</span></span>
         ${ph === 'live' ? `<span class="ci-prog"><i style="width:${Math.min(100, 100 * (Date.now() - c.start) / (c.end - c.start))}%"></i></span>` : ''}`;
       btn.querySelector('b').textContent = c.name;
-      btn.querySelector('small').textContent = `${fmtDate(c.start)} · ${fmtDuration(c.end - c.start)}` + (c.byName ? ` · tạo bởi ${c.byName}` : '');
+      if (c.label) btn.querySelector('b').prepend(contestLabelEl(c));
+      btn.querySelector('small').textContent = `${fmtDate(c.start)} · ${fmtDuration(c.end - c.start)} · ${Contest.TC_TEXT[c.tc]} · ${contestFormatText(c)}` + (c.byName ? ` · tạo bởi ${c.byName}` : '');
       const extra = btn.querySelector('.ci-extra');
       if (champ) { extra.appendChild(medalEl(1)); extra.append(`Vô địch: ${champ.name} · ${champ.pts} điểm`); }
       else if (mine.has(c.id)) extra.textContent = ph === 'ended' ? 'Bạn đã tham gia' : 'Bạn đã đăng ký ✓';
@@ -5137,7 +5191,16 @@ async function openContestDetail(id) {
   $('cdDesc').textContent = c.desc;
   $('cdTime').textContent = `${fmtDate(c.start)} → ${fmtDate(c.end)} · ${fmtDuration(c.end - c.start)}`;
   $('cdEdit').hidden = !Profile.isAdmin();
+  $('cdClone').hidden = !Profile.isAdmin();
   $('cdDelete').hidden = !Profile.isAdmin();
+  $('cdLabel').innerHTML = '';
+  if (c.label) $('cdLabel').appendChild(contestLabelEl(c));
+  $('cdRules').innerHTML = contestRules(c).map(([ic, t]) => `<span><svg class="ic"><use href="#${ic}"/></svg>${escapeHtml(t)}</span>`).join('');
+  $('cdFoot').textContent = (c.format === 'swiss'
+    ? `Hệ Thuỵ Sĩ: ${c.rounds} vòng, mỗi vòng ${fmtDuration(Contest.roundLen(c))}; mỗi vòng ghép người cùng điểm, không gặp lại đối thủ cũ · Thắng +2 · Hòa +1 · Thua 0 · Miễn đấu / đối thủ vắng mặt +2 · Bằng điểm xét hệ số Buchholz (BH)`
+    : 'Thắng +2 · Hòa +1 · Thua 0' + (c.streak ? ' · Chuỗi thắng: từ ván thắng thứ 3 liên tiếp mỗi ván thắng +4' : ''))
+    + ' · Chỉ ván từ 4 nước trở lên, bắt đầu trong giờ contest mới được tính · Kết thúc: hạng 1, 2, 3 nhận huy chương Vàng, Bạc, Đồng';
+  $('cdPairs').hidden = true;
   $('cdCal').hidden = Contest.phase(c) === 'ended';
   $('cdStats').innerHTML = '';
   $('cdMine').hidden = true;
@@ -5159,6 +5222,34 @@ async function loadContestScores() {
   contestScores = rows;
   renderContestBoard();
   renderContestActions();
+  renderContestPairs(c);
+}
+
+// Hệ Thuỵ Sĩ: bảng ghép của vòng đang diễn ra (hoặc vòng cuối khi đã kết thúc)
+async function renderContestPairs(c) {
+  const box = $('cdPairs');
+  if (c.format !== 'swiss' || Contest.phase(c) === 'upcoming') { box.hidden = true; return; }
+  const k = Contest.phase(c) === 'live' ? Contest.roundOf(c) : c.rounds - 1;
+  let rd = null;
+  try { rd = await Contest.swissRound(c, k, false); } catch {}
+  if (contestView !== c) return;
+  const names = Object.fromEntries((contestScores || []).map(r => [r.uid, r.name]));
+  const me = Profile.uid();
+  const RES = { w: '1', d: '½', l: '0', f: '+', b: '+' };
+  box.hidden = false;
+  box.innerHTML = `<h4>Vòng ${k + 1}/${c.rounds}${Contest.phase(c) === 'live' ? ` · còn ${fmtSpan(Contest.roundStart(c, k + 1) - Date.now())}` : ''}</h4>`;
+  if (!rd) { box.insertAdjacentHTML('beforeend', '<p class="muted">Chưa ghép cặp: bảng ghép được tạo khi người chơi đầu tiên vào vòng.</p>'); return; }
+  for (const [a, b] of rd.pairs) {
+    const el = document.createElement('div');
+    el.className = 'cd-pair' + (a === me || b === me ? ' me' : '');
+    const ra = RES[rd.res[a]] || '', rb = RES[rd.res[b]] || '';
+    el.innerHTML = '<span></span><span class="vs"></span><span></span>';
+    el.children[0].textContent = names[a] || '?';
+    el.children[2].textContent = names[b] || '?';
+    el.children[1].innerHTML = ra || rb ? `<span class="r">${escapeHtml(ra || '·')}</span>–<span class="r">${escapeHtml(rb || '·')}</span>` : 'VS';
+    box.appendChild(el);
+  }
+  if (rd.bye) box.insertAdjacentHTML('beforeend', `<p class="muted">Miễn đấu vòng này (+2): ${escapeHtml(names[rd.bye] || '?')}</p>`);
 }
 
 function renderContestStats() {
@@ -5205,7 +5296,9 @@ function renderContestBoard() {
       <span class="wdl"><i class="w">${p.wins}</i> / ${p.draws} / <i class="l">${p.losses}</i></span>`;
     const no = row.querySelector('.rank-no');
     if (p.medal) no.appendChild(medalEl(p.medal)); else no.textContent = p.place;
-    row.querySelector('.nm').innerHTML = nameHtml(p.name, p.title) + (p.me ? ' <span class="muted">(bạn)</span>' : '');
+    row.querySelector('.nm').innerHTML = nameHtml(p.name, p.title) + (p.me ? ' <span class="muted">(bạn)</span>' : '')
+      + (contestView.format === 'swiss' && p.games ? ` <span class="bh" title="Hệ số Buchholz: tổng điểm các đối thủ đã gặp">BH ${p.bh || 0}</span>` : '')
+      + (contestView.streak && p.streak >= 2 && Contest.phase(contestView) === 'live' ? ` <span class="fire" title="Đang thắng ${p.streak} ván liên tiếp – ván thắng tiếp theo được +4">🔥${p.streak}</span>` : '');
     setAvatar(row.querySelector('.avatar'), { name: p.name, photo: p.photo, me: !!p.me, uid: p.uid }, 'w');
     box.appendChild(row);
   }
@@ -5274,15 +5367,20 @@ function renderContestActions() {
       add('Hủy đăng ký', 'ghost', contestUnregister);
       note('Đến giờ bắt đầu, web sẽ tự ghép cặp bạn với những người đã đăng ký. Chỉ cần mở web lúc đó.');
     } else {
-      add('Đăng ký tham gia', 'primary big', contestRegister);
-      note('Đăng ký đóng khi contest bắt đầu.');
+      const elo = Profile.me().elo;
+      const off = (c.minElo && elo < c.minElo) || (c.maxElo && elo > c.maxElo);
+      const full = c.maxPlayers && contestScores && contestScores.length >= c.maxPlayers;
+      add(off ? 'Elo của bạn ngoài giới hạn' : full ? 'Đã đủ người' : 'Đăng ký tham gia', off || full ? 'big' : 'primary big', contestRegister, off || full);
+      note('Đăng ký đóng khi contest bắt đầu.' + (c.maxPlayers ? ` Còn ${Math.max(0, c.maxPlayers - (contestScores || []).length)}/${c.maxPlayers} chỗ.` : '')
+        + (off ? ` Contest dành cho Elo ${c.minElo || 0}–${c.maxElo || '∞'} (Elo của bạn: ${elo}).` : ''));
     }
   } else if (ph === 'live') {
     if (joined) {
       const busy = Auto.running === c.id && !Auto.paused.has(c.id) && mode === 'online' && !Online.idle();
       if (busy) add(Online.searching() ? 'Đang tự ghép cặp…' : 'Đang thi đấu', 'big', () => {}, true);
       else add(Auto.paused.has(c.id) ? 'Tiếp tục thi đấu' : 'Vào thi đấu ngay', 'primary big', contestPlay);
-      note('Web tự ghép cặp bạn với người đã đăng ký đang mở web; xong ván sẽ tự tìm ván tiếp.');
+      note(c.format === 'swiss' ? 'Mỗi vòng web tự đưa bạn vào phòng với đúng đối thủ được ghép. Đối thủ không vào trong vài phút thì bạn được xử thắng.'
+        : 'Web tự ghép cặp bạn với người đã đăng ký đang mở web; xong ván sẽ tự tìm ván tiếp.');
     } else {
       add('Đăng ký đã đóng', 'big', () => {}, true);
       note('Contest đã bắt đầu, chỉ người đăng ký trước mới được thi đấu.');
@@ -5397,41 +5495,76 @@ async function contestDelete(btn, c = contestView) {
 $('cdDelete').addEventListener('click', e => contestDelete(e.currentTarget));
 $('cdShare').addEventListener('click', () => contestView && copyText(contestLink(contestView), 'Đã sao chép link contest'));
 $('cdCal').addEventListener('click', () => contestView && downloadIcs(contestView));
+// Điền form: c = null (contest mới), mode 'edit' (sửa) hoặc 'clone' (nhân bản: giữ mọi tuỳ chọn, đổi giờ)
+function fillContestForm(c, how) {
+  const f = $('contestForm');
+  if (how === 'edit') f.dataset.edit = c.id; else delete f.dataset.edit;
+  $('cFormTitle').textContent = how === 'edit' ? 'Sửa contest' : how === 'clone' ? 'Nhân bản contest' : 'Tạo contest mới';
+  $('cSubmit').textContent = how === 'edit' ? 'Lưu thay đổi' : 'Tạo contest';
+  $('cName').value = c ? (how === 'clone' ? (c.name + ' (bản sao)').slice(0, 60) : c.name) : '';
+  $('cDesc').value = c ? c.desc || '' : '';
+  const nextHour = () => { const t = new Date(Date.now() + 3600000); t.setMinutes(0, 0, 0); return t.getTime() + 3600000; };
+  $('cStart').value = localInputValue(how === 'edit' ? c.start : nextHour()); // mặc định: đầu giờ kế tiếp, cho mọi người thời gian đăng ký
+  const dur = c ? Math.round((c.end - c.start) / 60000) : 60;
+  if (![...$('cDur').options].some(o => Number(o.value) === dur)) $('cDur').insertAdjacentHTML('beforeend', `<option value="${dur}">${fmtDuration(dur * 60000)}</option>`);
+  $('cDur').value = String(dur);
+  $('cTc').value = c ? c.tc : '600+0';
+  $('cLabel').value = c ? c.label || '' : '';
+  $('cFormat').value = c ? c.format : 'arena';
+  $('cRounds').value = c && c.rounds ? c.rounds : 5;
+  $('cStreak').checked = !!(c && c.streak);
+  $('cMinElo').value = c && c.minElo ? c.minElo : '';
+  $('cMaxElo').value = c && c.maxElo ? c.maxElo : '';
+  $('cMaxPlayers').value = c && c.maxPlayers ? c.maxPlayers : '';
+  const started = how === 'edit' && Date.now() >= c.start;
+  for (const id of ['cStart', 'cDur', 'cTc', 'cFormat', 'cRounds', 'cStreak', 'cMinElo', 'cMaxElo', 'cMaxPlayers']) $(id).disabled = started;
+  setContestMsg($('contestAdminMsg'), started ? 'Contest đã bắt đầu: chỉ sửa được tên, mô tả và nhãn.' : '');
+  contestFormHint();
+  f.hidden = false;
+  $('cName').focus();
+}
+
+// Ẩn / hiện ô theo thể thức và báo trước độ dài mỗi vòng (Hệ Thuỵ Sĩ)
+function contestFormHint() {
+  const swiss = $('cFormat').value === 'swiss';
+  $('cRoundsBox').hidden = !swiss;
+  $('cStreakBox').hidden = swiss;
+  const hint = $('cHint');
+  hint.classList.remove('bad');
+  const span = Number($('cDur').value) * 60000, tc = $('cTc').value;
+  if (!swiss) {
+    hint.textContent = `Đấu trường: trong ${fmtDuration(span)}, ai xong ván là được ghép ván mới ngay. ` + ($('cStreak').checked ? 'Thắng liên tiếp từ ván thứ 3 được +4 điểm mỗi ván.' : 'Thắng +2 · Hòa +1 · Thua 0.');
+    return;
+  }
+  const rounds = Math.floor(Number($('cRounds').value) || 0);
+  const len = rounds ? span / rounds : 0;
+  const need = Contest.maxGameMs(tc) + 60000;
+  if (rounds < 2 || rounds > 15) { hint.textContent = 'Hệ Thuỵ Sĩ cần 2–15 vòng.'; hint.classList.add('bad'); return; }
+  hint.textContent = `Mỗi vòng ${fmtDuration(len)} (một ván ${Contest.TC_TEXT[tc]} có thể kéo dài tới ~${fmtDuration(need - 60000)}).`
+    + (len < need ? ` Quá ngắn: cần ít nhất ${fmtDuration(need)} mỗi vòng.` : ' Lẻ người thì một người được miễn đấu (+2).');
+  if (len < need) hint.classList.add('bad');
+}
+for (const id of ['cFormat', 'cRounds', 'cTc', 'cDur', 'cStreak']) { $(id).addEventListener('input', contestFormHint); $(id).addEventListener('change', contestFormHint); }
+
 $('cdEdit').addEventListener('click', () => {
   const c = contestView;
   if (!c || !Profile.isAdmin()) return;
   showContestList();
-  const f = $('contestForm');
-  f.dataset.edit = c.id;
-  $('cFormTitle').textContent = 'Sửa contest';
-  $('cSubmit').textContent = 'Lưu thay đổi';
-  $('cName').value = c.name;
-  $('cDesc').value = c.desc || '';
-  $('cStart').value = localInputValue(c.start);
-  const dur = Math.round((c.end - c.start) / 60000);
-  if (![...$('cDur').options].some(o => Number(o.value) === dur)) $('cDur').insertAdjacentHTML('beforeend', `<option value="${dur}">${fmtDuration(dur * 60000)}</option>`);
-  $('cDur').value = String(dur);
-  const started = Date.now() >= c.start;
-  $('cStart').disabled = $('cDur').disabled = started;
-  setContestMsg($('contestAdminMsg'), started ? 'Contest đã bắt đầu: chỉ sửa được tên và mô tả.' : '');
-  f.hidden = false;
-  $('cName').focus();
+  fillContestForm(c, 'edit');
+  loadContests();
+});
+$('cdClone').addEventListener('click', () => {
+  const c = contestView;
+  if (!c || !Profile.isAdmin()) return;
+  showContestList();
+  fillContestForm(c, 'clone');
+  setContestMsg($('contestAdminMsg'), 'Đã chép mọi tuỳ chọn của contest cũ. Chọn giờ bắt đầu mới rồi bấm Tạo contest.');
   loadContests();
 });
 
 $('contestNewBtn').addEventListener('click', () => {
   if (!Profile.isAdmin()) return;
-  const f = $('contestForm');
-  delete f.dataset.edit;
-  $('cFormTitle').textContent = 'Tạo contest mới';
-  $('cSubmit').textContent = 'Tạo contest';
-  $('cStart').disabled = $('cDur').disabled = false;
-  const t = new Date(Date.now() + 3600000);
-  t.setMinutes(0, 0, 0); // mặc định: đầu giờ kế tiếp, cho mọi người thời gian đăng ký
-  $('cStart').value = localInputValue(t.getTime() + 3600000);
-  setContestMsg($('contestAdminMsg'), '');
-  $('contestForm').hidden = false;
-  $('cName').focus();
+  fillContestForm(null, 'new');
 });
 $('cCancel').addEventListener('click', () => { $('contestForm').hidden = true; delete $('contestForm').dataset.edit; });
 $('contestForm').addEventListener('submit', async e => {
@@ -5440,16 +5573,20 @@ $('contestForm').addEventListener('submit', async e => {
   if (!Profile.isAdmin()) { setContestMsg(msg, CONTEST_ERRORS.DENIED, true); return; }
   const start = new Date($('cStart').value).getTime();
   const end = start + Number($('cDur').value) * 60000;
+  const opt = {
+    tc: $('cTc').value, label: $('cLabel').value, format: $('cFormat').value, rounds: $('cRounds').value, streak: $('cStreak').checked,
+    minElo: $('cMinElo').value, maxElo: $('cMaxElo').value, maxPlayers: $('cMaxPlayers').value,
+  };
   $('cSubmit').disabled = true;
   const editId = $('contestForm').dataset.edit;
   try {
     if (editId) {
       const timeLocked = $('cStart').disabled;
-      const row = await Contest.update(editId, { name: $('cName').value, desc: $('cDesc').value, ...(timeLocked ? {} : { start, end }) });
+      const row = await Contest.update(editId, { name: $('cName').value, desc: $('cDesc').value, opt, ...(timeLocked ? {} : { start, end }) });
       contestById.set(editId, { ...contestById.get(editId), ...row, id: editId });
       delete $('contestForm').dataset.edit;
     } else {
-      await Contest.create({ name: $('cName').value, desc: $('cDesc').value, start, end });
+      await Contest.create({ name: $('cName').value, desc: $('cDesc').value, start, end, ...opt });
     }
     $('contestForm').hidden = true;
     $('contestForm').reset();
@@ -5522,7 +5659,7 @@ function autoCanStart() {
   return !game.history.length || game.isGameOver() || !!playResult;
 }
 
-function autoStart(c, manual = false) {
+function autoStart(c, manual = false, extra = null) {
   Auto.running = c.id;
   Auto.doneAt = 0;
   if (mode === 'online' && !Online.idle()) {
@@ -5536,13 +5673,80 @@ function autoStart(c, manual = false) {
     Auto.paused.delete(c.id);
   }
   $('resultModal').hidden = true;
-  Online.findMatch({ id: c.id, end: c.end });
+  if (c.format === 'swiss' && !extra) { swissTick(c, Date.now()); autoBanner(); return; } // Hệ Thuỵ Sĩ: xem bảng ghép vòng này trước
+  Online.findMatch({ id: c.id, end: c.end, tc: c.tc, ...(extra || {}) });
   autoBanner();
+}
+
+// ----- Hệ Thuỵ Sĩ: mỗi vòng vào phòng riêng với đúng đối thủ được ghép -----
+function swissRoom(c, k, a, b) {
+  const key = [a, b].sort().join(':');
+  let h = 2166136261;
+  for (let i = 0; i < key.length; i++) h = Math.imul(h ^ key.charCodeAt(i), 16777619) >>> 0;
+  return `${c.id}-r${k}-${h.toString(36)}`;
+}
+
+async function swissTick(c, now = Date.now()) {
+  const k = Contest.roundOf(c, now);
+  if (k < 0) return;
+  let st = Auto.swiss.get(c.id);
+  if (!st || st.k !== k) { st = { k, phase: 'idle' }; Auto.swiss.set(c.id, st); }
+  if (st.busy || st.phase === 'done' || now < (st.retryAt || 0)) return;
+  const inThis = mode === 'online' && Online.contest() === c.id;
+  if (inThis && !Online.outcome() && Online.connected()) return; // đang đấu
+  if (inThis) { if (!Auto.doneAt) Auto.doneAt = now; if (now - Auto.doneAt < AUTO_NEXT) return; } // ván vừa xong: chờ ghi kết quả
+  if (mode === 'online' && Online.searchContest() === c.id) return; // đang chờ đối thủ
+  if (!inThis && (now < Auto.retryAt || !autoCanStart())) return;
+  st.busy = true;
+  try {
+    const rd = await Contest.swissRound(c, k);
+    if (Contest.roundOf(c) !== k || Auto.swiss.get(c.id) !== st) return;
+    const me = Profile.uid();
+    const roundEnd = Contest.roundStart(c, k + 1);
+    if (rd.res[me]) { st.phase = 'done'; st.note = 'played'; return; }
+    if (rd.bye === me) {
+      Contest.freeWin(c, k, 'b');
+      st.phase = 'done'; st.note = 'bye';
+      toast(`${c.name} · vòng ${k + 1}: bạn được miễn đấu (lẻ người), +2 điểm.`);
+      return;
+    }
+    const pair = rd.pairs.find(x => x.includes(me));
+    if (!pair) { st.phase = 'done'; st.note = 'none'; return; }
+    const opp = pair[0] === me ? pair[1] : pair[0];
+    if (rd.res[opp]) { st.phase = 'done'; st.note = 'absent'; return; } // đối thủ đã được xử thắng vì mình vào muộn
+    const until = Math.min(Math.max(Contest.roundStart(c, k) + SWISS_WAIT, now + SWISS_MIN_WAIT), roundEnd - Contest.maxGameMs(c.tc));
+    if (until - now < 30000) { st.phase = 'done'; st.note = 'late'; return; } // vào quá muộn, không còn đủ giờ đánh một ván
+    st.opp = opp; st.phase = 'search'; st.searchAt = now;
+    st.oppName = ((contestScores && contestView === c ? contestScores : await Contest.scores(c.id).catch(() => [])).find(r => r.uid === opp) || {}).name || 'đối thủ';
+    if (mode === 'online' && !Online.idle() && !inThis) { st.phase = 'idle'; return; }
+    autoStart(c, false, { room: swissRoom(c, k, me, opp), opp, until, label: `Vòng ${k + 1}/${c.rounds} · đang chờ ${st.oppName}…` });
+  } catch {
+    st.retryAt = Date.now() + 15000;
+  } finally {
+    st.busy = false;
+  }
+}
+
+// Hết giờ chờ mà đối thủ không vào: được xử thắng (nếu mình đã chờ đủ lâu và cả hai chưa có kết quả vòng này)
+async function swissNoShow(c) {
+  const st = Auto.swiss.get(c.id);
+  if (!st || st.phase !== 'search') return;
+  st.phase = 'done';
+  if (Date.now() - st.searchAt < 90000) { st.note = 'late'; return; }
+  try {
+    const rd = await Contest.swissRound(c, st.k);
+    const me = Profile.uid();
+    if (rd.res[me] || rd.res[st.opp]) { st.note = rd.res[me] ? 'played' : 'absent'; return; }
+    Contest.freeWin(c, st.k, 'f');
+    st.note = 'forfeit';
+    toast(`${c.name} · vòng ${st.k + 1}: ${st.oppName || 'đối thủ'} không vào trận, bạn được xử thắng (+2).`);
+  } catch { st.phase = 'search'; Auto.retryAt = Date.now() + 15000; }
 }
 
 // Bấm "Ván contest tiếp theo" trong hộp kết quả
 function autoNow() {
   const c = contestById.get(Online.contest());
+  if (c && c.format === 'swiss') { openContestById(c.id); return; } // Hệ Thuỵ Sĩ: mỗi vòng một ván, xem bảng ghép
   if (c && Contest.phase(c) === 'live') { Auto.paused.delete(c.id); autoStart(c, true); }
 }
 
@@ -5609,6 +5813,7 @@ function autoTick() {
   const now = Date.now();
   const c = liveAuto(now);
   if (!c || Auto.paused.has(c.id)) return;
+  if (c.format === 'swiss') { swissTick(c, now); return; }
   if (mode === 'online' && Online.contest() === c.id) {
     // Ván contest đã xong (hoặc đối thủ bỏ đi): đợi một chút rồi tự tìm ván tiếp
     if (!Online.outcome() && Online.connected()) return;
@@ -5623,6 +5828,7 @@ function autoTick() {
 
 Online.onFail((code, ct) => {
   if (!ct) return;
+  if (code === 'noshow') { const c = contestById.get(ct); if (c) swissNoShow(c); return; }
   if (code === 'self') Auto.paused.add(ct);
   else if (code !== 'ended') Auto.retryAt = Date.now() + 15000; // lỗi mạng: thử lại sau 15 giây
 });
@@ -5640,7 +5846,16 @@ function autoBanner() {
   if (!entered || (!c && !soon)) { el.hidden = true; return; }
   el.hidden = false;
   let text, action = null, cls = 'live';
-  if (c) {
+  const st = c && c.format === 'swiss' ? Auto.swiss.get(c.id) : null;
+  const k = c && c.format === 'swiss' ? Contest.roundOf(c, now) : -1;
+  if (c && c.format === 'swiss' && !Auto.paused.has(c.id) && !(mode === 'online' && Online.contest() === c.id && !Online.outcome() && Online.connected())) {
+    const rd = `Vòng ${k + 1}/${c.rounds}`;
+    const next = k + 1 < c.rounds ? `vòng ${k + 2} bắt đầu sau ${fmtSpan(Contest.roundStart(c, k + 1) - now)}` : `contest kết thúc sau ${fmtSpan(c.end - now)}`;
+    const NOTE = { played: 'bạn đã đấu xong vòng này', bye: 'bạn được miễn đấu (+2)', forfeit: 'đối thủ vắng mặt, bạn được xử thắng', absent: 'bạn vào muộn nên đối thủ được xử thắng', late: 'bạn vào quá muộn để đấu vòng này', none: 'bạn không có tên trong bảng ghép vòng này' };
+    if (st && st.k === k && st.phase === 'done') text = `${c.name} · ${rd}: ${NOTE[st.note] || 'đã xong'} · ${next}`;
+    else if (mode === 'online' && Online.searchContest() === c.id) { text = `${c.name} · ${rd} · đang chờ ${(st && st.oppName) || 'đối thủ'} vào phòng…`; action = ['Tạm dừng', 'pause']; }
+    else { text = `${c.name} · ${rd} đang diễn ra · web sẽ đưa bạn vào trận khi bạn xong việc đang làm`; action = ['Vào thi đấu ngay', 'resume']; }
+  } else if (c) {
     const left = `còn ${fmtSpan(c.end - now)}`;
     if (Auto.paused.has(c.id)) {
       text = `${c.name} đang diễn ra (${left}) · bạn đã tạm dừng tự ghép cặp`;
