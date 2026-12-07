@@ -6046,3 +6046,164 @@ body:is([data-board="neon"], [data-board="cosmos"], [data-board="lava"], [data-b
 .pf-soc-st { color: #8b8987; font-size: 0.76rem; }
 .pf-soc-st.on { color: #a6d36b; }
 .pf-soc-st.play { color: var(--gold); }
+
+/* ===== Form tạo contest (bản mới) ===== */
+button.cf-new { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; text-align: left; border-radius: 14px;
+  background: linear-gradient(120deg, #2a3a1f, #23301b 55%, #2b2a20); box-shadow: inset 0 0 0 1px #81b64c55, 0 4px 0 #161a12; }
+button.cf-new:hover { background: linear-gradient(120deg, #31452a, #2a3a20 55%, #333124); }
+button.cf-new[hidden] { display: none; }
+.cf-new-ic { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 12px; color: #fff;
+  background: linear-gradient(180deg, #95c95e, var(--accent)); box-shadow: 0 3px 0 var(--accent-dark), 0 0 18px #81b64c55; }
+.cf-new-ic svg { width: 22px; height: 22px; }
+.cf-new-t { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.cf-new-t b { font-size: 1rem; color: #fff; }
+.cf-new-t small { color: #a8b59a; font-weight: 500; font-size: 0.76rem; }
+.cf-new-badge { flex: none; font-size: 0.62rem; font-weight: 900; letter-spacing: 0.8px; padding: 3px 7px; border-radius: 6px; color: #2b1d00; background: linear-gradient(135deg, #f5c03d, #d99a1e); }
+
+#contestForm.cf { gap: 14px; padding: 16px; border-radius: 16px; background: linear-gradient(180deg, #23221f, #1c1b19); box-shadow: inset 0 0 0 1px #ffffff10, 0 10px 30px #0006; animation: cfIn 0.22s ease-out; }
+@keyframes cfIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+.cf-head { display: flex; align-items: center; gap: 12px; }
+.cf-emblem { flex: none; width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center; background: radial-gradient(circle at 50% 35%, #f5c03d33, #f5c03d0a 70%); box-shadow: inset 0 0 0 1px #f5c03d40; }
+.cf-emblem svg { width: 36px; height: 36px; filter: drop-shadow(0 2px 4px #0008); }
+.cf-head-t { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.cf-head-t .cf-title { font-size: 1.12rem; font-weight: 800; }
+.cf-head-t small { color: var(--muted); font-size: 0.78rem; }
+#contestForm .cf-x { flex: none; }
+
+.cf-sec { display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 12px; background: #ffffff05; box-shadow: inset 0 0 0 1px #ffffff0c; }
+.cf-sec h4 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 0.78rem; font-weight: 800; letter-spacing: 0.6px; text-transform: uppercase; color: #d7d4cb; }
+.cf-sec h4 .ic { width: 16px; height: 16px; color: var(--accent); }
+.cf-opt { font-weight: 500; text-transform: none; letter-spacing: 0; color: #7f7b73; font-size: 0.74rem; }
+#contestForm label { text-transform: none; letter-spacing: 0; font-size: 0.8rem; color: #b9b6ae; font-weight: 600; }
+#contestForm input, #contestForm textarea { font: inherit; color: var(--text); }
+#contestForm textarea { width: 100%; resize: vertical; min-height: 52px; padding: 9px 11px; background: #1f1e1b; border: 1px solid #45423e; border-radius: 8px; }
+#contestForm textarea:focus { outline: 2px solid var(--accent); outline-offset: -2px; border-color: transparent; }
+#contestForm input::placeholder, #contestForm textarea::placeholder { color: #6f6b64; }
+.cf-src { display: none !important; }
+.cf-sub { font-size: 0.8rem; font-weight: 600; color: #b9b6ae; margin-bottom: -4px; }
+
+/* Thẻ chọn */
+.cf-pick { display: grid; gap: 8px; }
+#contestForm .cf-pick button { position: relative; box-shadow: none; background: #1f1e1b; border: 1px solid #3a3833; color: #d7d4cb; font-weight: 600; transition: border-color 0.15s, background 0.15s, transform 0.1s, box-shadow 0.15s; }
+#contestForm .cf-pick button:hover:not(:disabled) { border-color: #6a675f; background: #26241f; transform: translateY(-1px); }
+#contestForm .cf-pick button:active { transform: translateY(1px); }
+#contestForm .cf-pick button.on { border-color: var(--accent); background: #81b64c1a; box-shadow: 0 0 0 1px var(--accent), 0 6px 16px #81b64c22; color: #fff; }
+#contestForm .cf-pick button:disabled { opacity: 0.4; }
+#contestForm .cf-pick button.on::after { content: ""; position: absolute; top: 6px; right: 6px; width: 16px; height: 16px; border-radius: 50%;
+  background: var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8.5l2.5 2.5L12 5.5' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/12px no-repeat; }
+
+.cf-labels { grid-template-columns: repeat(4, 1fr); }
+#contestForm .cf-card { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 6px 10px; border-radius: 12px; text-align: center; }
+.cf-card > svg { width: 38px; height: 38px; margin-bottom: 2px; filter: drop-shadow(0 2px 3px #0007); }
+.cf-card b { font-size: 0.74rem; font-weight: 900; letter-spacing: 0.4px; line-height: 1.2; }
+.cf-card small { font-size: 0.68rem; color: #8b8780; font-weight: 500; }
+.cf-card.lb-none > svg { color: #77736b; }
+#contestForm .cf-card.lb-official.on { border-color: #f5c03d; background: #f5c03d14; box-shadow: 0 0 0 1px #f5c03d, 0 6px 18px #f5c03d2e; }
+#contestForm .cf-card.lb-official.on::after { background-color: #d99a1e; }
+#contestForm .cf-card.lb-official b { color: #f5c03d; }
+#contestForm .cf-card.lb-ward.on { border-color: #4caf50; background: #4caf5014; box-shadow: 0 0 0 1px #4caf50, 0 6px 18px #4caf502e; }
+#contestForm .cf-card.lb-ward.on::after { background-color: #2e7d32; }
+#contestForm .cf-card.lb-ward b { color: #8fd694; }
+#contestForm .cf-card.lb-city.on { border-color: #4f94ff; background: #4f94ff14; box-shadow: 0 0 0 1px #4f94ff, 0 6px 18px #4f94ff2e; }
+#contestForm .cf-card.lb-city.on::after { background-color: #1e63c9; }
+#contestForm .cf-card.lb-city b { color: #8cc0ff; }
+
+.cf-formats { grid-template-columns: 1fr 1fr; }
+#contestForm .cf-fmt { flex-direction: row; align-items: center; gap: 12px; padding: 12px; text-align: left; }
+.cf-fmt > svg { flex: none; width: 64px; height: 44px; }
+.cf-fmt > span { display: flex; flex-direction: column; gap: 3px; min-width: 0; padding-right: 10px; }
+.cf-fmt b { font-size: 0.92rem; letter-spacing: 0; }
+.cf-fmt small { font-size: 0.72rem; line-height: 1.35; }
+
+.cf-tcs { grid-template-columns: repeat(5, 1fr); }
+.cf-durs { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); }
+#contestForm .cf-chip { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 9px 4px; border-radius: 10px; font-size: 0.82rem; }
+.cf-chip .ic { width: 18px; height: 18px; }
+.cf-chip b { font-size: 0.95rem; font-weight: 800; }
+.cf-chip small { font-size: 0.66rem; color: #8b8780; font-weight: 600; text-transform: uppercase; letter-spacing: 0.4px; }
+.cf-chip.tc-bullet .ic { color: #ff8a65; }
+.cf-chip.tc-blitz .ic { color: #f5c03d; }
+.cf-chip.tc-rapid .ic { color: #81b64c; }
+.cf-durs .cf-chip { padding: 8px 4px; font-weight: 700; }
+#contestForm .cf-durs .cf-chip.on::after { width: 12px; height: 12px; top: 4px; right: 4px; background-size: 9px; }
+
+/* Số vòng, chuỗi thắng */
+.cf-row-opt { display: flex !important; flex-direction: row !important; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border-radius: 10px; background: #1f1e1b; border: 1px solid #3a3833; }
+.cf-row-opt[hidden] { display: none !important; }
+.cf-row-l { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.cf-row-l > .ic { flex: none; width: 22px; height: 22px; color: #8cc0ff; }
+.cf-row-l > .ic.flame { color: #ff8a3d; }
+.cf-row-l > span { display: flex; flex-direction: column; gap: 2px; }
+.cf-row-l b { color: #fff; font-size: 0.88rem; }
+.cf-row-l small { color: #8b8780; font-size: 0.72rem; font-weight: 500; line-height: 1.35; }
+.cf-stepper { display: flex; align-items: center; flex: none; border-radius: 10px; overflow: hidden; border: 1px solid #45423e; }
+#contestForm .cf-stepper button { width: 34px; height: 34px; padding: 0; border-radius: 0; box-shadow: none; background: #2a2824; font-size: 1.15rem; line-height: 1; }
+#contestForm .cf-stepper button:hover { background: #3a3833; }
+#contestForm .cf-stepper input { width: 46px; height: 34px; padding: 0; text-align: center; border: none; border-radius: 0; font-weight: 800; font-size: 1rem; -moz-appearance: textfield; }
+.cf-stepper input::-webkit-outer-spin-button, .cf-stepper input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.cf-toggle { cursor: pointer; }
+.cf-toggle input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+.cf-switch { flex: none; position: relative; width: 44px; height: 24px; border-radius: 12px; background: #3a3833; transition: background 0.2s; }
+.cf-switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #d7d4cb; box-shadow: 0 1px 3px #0008; transition: transform 0.2s, background 0.2s; }
+.cf-toggle input:checked + .cf-switch { background: linear-gradient(90deg, #ff8a3d, #f5c03d); }
+.cf-toggle input:checked + .cf-switch::after { transform: translateX(20px); background: #fff; }
+.cf-toggle input:focus-visible + .cf-switch { outline: 2px solid var(--accent); outline-offset: 2px; }
+.cf-toggle input:disabled + .cf-switch { opacity: 0.4; }
+
+.cf-when { margin: 0; font-size: 0.76rem; color: #a6d36b; }
+.cf-when:empty { display: none; }
+.cf-limits { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.cf-ifield > span { position: relative; display: block; }
+.cf-ifield > span .ic { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); width: 16px; height: 16px; color: #7f7b73; pointer-events: none; }
+#contestForm .cf-ifield input { padding-left: 32px; }
+
+/* Xem trước */
+.cf-preview { position: relative; display: flex; flex-direction: column; gap: 6px; padding: 14px 14px 12px; border-radius: 14px; overflow: hidden;
+  background: linear-gradient(135deg, #2b2926, #211f1c); box-shadow: inset 0 0 0 1px #ffffff14; }
+.cf-preview::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 3px; background: linear-gradient(90deg, var(--accent), #b5e37a); }
+.cf-preview.lb-official::before { background: linear-gradient(90deg, #d99a1e, #ffe08a, #d99a1e); }
+.cf-preview.lb-official { box-shadow: inset 0 0 0 1px #f5c03d40, 0 0 24px #f5c03d14; }
+.cf-preview.lb-ward::before { background: linear-gradient(90deg, #2e7d32, #8fd694); }
+.cf-preview.lb-city::before { background: linear-gradient(90deg, #1e63c9, #8cc0ff); }
+.cf-pv-tag { position: absolute; top: 10px; right: 12px; display: flex; align-items: center; gap: 4px; font-size: 0.64rem; font-weight: 800; letter-spacing: 0.6px; text-transform: uppercase; color: #77736b; }
+.cf-pv-tag .ic { width: 13px; height: 13px; }
+.cf-pv-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding-right: 80px; }
+.cf-pv-label:empty, .cf-pv-label > span:empty { display: none; }
+.cf-pv-name { font-size: 1.05rem; color: #fff; overflow-wrap: anywhere; }
+.cf-pv-name.blank { color: #6f6b64; font-style: italic; }
+.cf-pv-desc { margin: 0; color: #a9a59c; font-size: 0.8rem; overflow-wrap: anywhere; }
+.cf-pv-when { display: flex; align-items: center; gap: 6px; color: #d7d4cb; font-size: 0.8rem; font-weight: 600; }
+.cf-pv-when .ic { width: 15px; height: 15px; color: var(--accent); }
+.cf-pv-rules { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+.cf-pv-rules span { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px; font-size: 0.72rem; font-weight: 600; color: #d7d4cb; background: #ffffff0d; }
+.cf-pv-rules .ic { width: 13px; height: 13px; color: #a6d36b; }
+
+/* Gợi ý / lỗi, nút */
+#contestForm .cf-hint { display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 10px 12px; border-radius: 10px; font-size: 0.8rem; line-height: 1.45; color: #cfe6b4; background: #81b64c14; box-shadow: inset 0 0 0 1px #81b64c33; }
+#contestForm .cf-hint .ic { flex: none; width: 16px; height: 16px; margin-top: 1px; color: #a6d36b; }
+#contestForm .cf-hint.bad { color: #ffb4a8; background: #e2533f14; box-shadow: inset 0 0 0 1px #e2533f55; }
+#contestForm .cf-hint.bad .ic { color: #ff8a7a; }
+.cf-actions { display: grid; grid-template-columns: 1fr 2fr; gap: 10px; }
+#contestForm .cf-actions button { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 12px; border-radius: 12px; font-size: 0.95rem; }
+#contestForm .cf-actions .ghost { background: #2a2824; color: #b9b6ae; box-shadow: 0 4px 0 #1a1917; }
+#contestForm .cf-actions .ghost:hover { color: #fff; background: #34322d; }
+#contestForm #cSubmit .ic { width: 18px; height: 18px; }
+#contestForm.locked .cf-sec:not(:first-of-type) h4::after { content: "đã khoá"; margin-left: auto; font-size: 0.64rem; font-weight: 700; padding: 2px 7px; border-radius: 6px; background: #ffffff10; color: #8b8780; }
+#contestForm.locked .cf-sec:nth-of-type(2) h4::after { content: none; }
+
+@media (max-width: 560px) {
+  .cf-labels { grid-template-columns: 1fr 1fr; }
+  .cf-formats { grid-template-columns: 1fr; }
+  .cf-tcs { grid-template-columns: repeat(3, 1fr); }
+  .cf-limits { grid-template-columns: 1fr 1fr; }
+  .cf-limits label:last-child { grid-column: span 2; }
+  .cf-actions { grid-template-columns: 1fr 1.6fr; }
+  #contestForm.cf { padding: 12px; }
+  .cf-sec { padding: 10px; }
+}
+#contestForm input:disabled, #contestForm textarea:disabled { opacity: 0.5; cursor: not-allowed; }
+#contestForm .cf-stepper button:disabled { opacity: 0.4; }
+@media (max-width: 560px) {
+  .cf-sec h4 { flex-wrap: wrap; row-gap: 2px; }
+  .cf-sec h4 .cf-opt { flex-basis: 100%; padding-left: 24px; }
+}

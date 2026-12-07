@@ -842,8 +842,9 @@ const Profile = (() => {
     } catch { return {}; }
   }
 
+  // Ảnh của chính mình: me.photo chỉ có sau khi đồng bộ xong (pull), trước đó lấy bản công khai trong /photos
   function photoOf(uid, photosMap, isMe) {
-    if (isMe) return me.photo || '';
+    if (isMe && me.photo) return me.photo;
     return (photosMap && photosMap[uid]) || '';
   }
 
@@ -892,7 +893,7 @@ const Profile = (() => {
       if (!/^[A-Za-z0-9_-]{1,128}$/.test(id)) return null;
       const [p, ph, ti, fr, ad] = await Promise.all([
         call(`${db}/players/${id}.json?ts=${Date.now()}`, { cache: 'no-store' }),
-        self ? Promise.resolve(me.photo) : call(`${db}/photos/${id}.json`).catch(() => ''),
+        self && me.photo ? Promise.resolve(me.photo) : call(`${db}/photos/${id}.json`).catch(() => ''),
         call(`${db}/titles/${id}.json`).catch(() => ''),
         call(`${db}/frameOn/${id}.json`).catch(() => ''),
         call(`${db}/admins/${id}.json`).catch(() => false),
@@ -916,7 +917,7 @@ const Profile = (() => {
       exp: int(d.exp), elo: d.elo == null ? START_ELO : clampElo(d.elo), placed: d.placed === true, eloGames: int(d.eloGames),
       games: int(d.games), wins: int(d.wins), draws: int(d.draws), losses: int(d.losses),
       lastGame: Number(d.lastGame) || 0,
-      photo: self ? me.photo : (validPhoto(photo) ? photo : ''),
+      photo: self && me.photo ? me.photo : (validPhoto(photo) ? photo : ''),
       title: normalizeTitle(title),
       frame: validFrame(frame),
       owner: d.name.toLowerCase() === OWNER,
