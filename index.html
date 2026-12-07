@@ -37,7 +37,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Cinzel:wght@600;700&family=Cinzel+Decorative:wght@700;900&display=swap">
-  <link rel="stylesheet" href="style.css?v=101">
+  <link rel="stylesheet" href="style.css?v=102">
   <link rel="stylesheet" href="lang/rtl.css?v=1">
 </head>
 <body data-mode="play" data-board="green" data-pieces="default">
@@ -407,6 +407,7 @@
             <button title="Gửi"><svg class="ic"><use href="#i-send"/></svg></button>
           </form>
           <button id="muteOpp" type="button" class="ghost mute-opp" hidden title="Tắt chat đối thủ (chỉ Admin)">Mute chat đối thủ</button>
+          <button id="reportOpp" type="button" class="ghost mute-opp report-opp" hidden title="Báo cáo đối thủ dùng máy trợ giúp (fair-play)">Báo cáo gian lận</button>
           <button id="leaveRoom" class="ghost"><svg class="ic"><use href="#i-exit"/></svg>Rời phòng</button>
         </div>
         <p id="onlineInfo" class="muted"></p>
@@ -1166,6 +1167,7 @@
       <div class="seg" id="adminTabs">
         <button type="button" data-tab="players" class="on"><svg class="ic"><use href="#i-users"/></svg>Người chơi</button>
         <button type="button" data-tab="announce"><svg class="ic"><use href="#i-megaphone"/></svg>Thông báo toàn web</button>
+        <button type="button" data-tab="fair"><svg class="ic"><use href="#i-shield"/></svg>Fair-play</button>
       </div>
 
       <div id="adminPlayers" class="admin-pane">
@@ -1192,6 +1194,8 @@
         <p id="adminHintStaff" class="muted admin-hint" hidden>Với quyền admin, bạn có thể mute chat người chơi, cấp / gỡ danh hiệu và đăng thông báo toàn web. Bạn không mute được admin khác và chủ web.</p>
         <p id="adminHintOwner" class="muted admin-hint">Chủ web cấp / thu hồi quyền admin và danh hiệu. Admin có bảng phân tích Stockfish 19 (ván vẫn tính Elo và rank; Gợi ý thì ai dùng cũng không tính Elo) và có thể <b>Mute chat</b> người chơi nói tục. Cần luật Firebase có mục <code>mutes</code> và <code>titles</code> (xem file firebase-rules.json).</p>
       </div>
+
+      <div id="adminFair" class="admin-pane" hidden></div>
 
       <div id="adminAnnounce" class="admin-pane" hidden>
         <p class="muted">Thông báo hiện thành một thanh ở đầu trang cho mọi người chơi (kể cả khách chưa đăng nhập vào ván). Người chơi có thể tắt thanh này; thông báo mới sẽ hiện lại.</p>
@@ -1389,13 +1393,14 @@
   <script src="ai.js?v=13"></script>
   <script src="engine.js?v=9"></script>
   <script src="config.js?v=17"></script>
-  <script src="profile.js?v=34"></script>
+  <script src="profile.js?v=35"></script>
   <script src="contest.js?v=15"></script>
   <script src="sound.js?v=14"></script>
   <script src="lessons.js?v=14"></script>
   <script src="lessons-en.js?v=2"></script>
   <script src="learn.js?v=19"></script>
-  <script src="online.js?v=36"></script>
+  <script src="online.js?v=37"></script>
+  <script src="fairplay.js?v=1"></script>
   <script src="library.js?v=10"></script>
   <script src="coach.js?v=6"></script>
   <script src="puzzles.js?v=11"></script>
@@ -1406,6 +1411,6 @@
   <script src="cloudai.js?v=5"></script>
   <script src="assistant.js?v=12"></script>
   <script src="pwa.js?v=3"></script>
-  <script src="app.js?v=94"></script>
+  <script src="app.js?v=95"></script>
 </body>
 </html>

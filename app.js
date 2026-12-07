@@ -148,8 +148,16 @@ function isLiveView() {
 }
 
 function setViewPly(ply) {
+  const before = isLiveView() ? game.history.length : viewPly;
   if (ply == null || ply >= game.history.length) viewPly = null;
   else viewPly = Math.max(0, ply);
+  const now = isLiveView() ? game.history.length : viewPly;
+  // Xem lại / phân tích: lùi hoặc tiến tới nước nào thì phát tiếng của nước đó (đi, ăn quân, chiếu, hết ván)
+  if (now !== before && now > 0) {
+    const h = game.history[now - 1];
+    const san = (h && h.san) || '';
+    try { Sound.play(/#/.test(san) ? 'end' : /\+/.test(san) ? 'check' : h && h.move && h.move.captured ? 'capture' : 'move'); } catch {}
+  }
   render();
 }
 
@@ -427,6 +435,9 @@ function buildSetup() {
 }
 
 const gameLive = () => mode === 'play' && !waitingStart() && !game.isGameOver() && !playResult;
+// Bàn phân tích: ván / thế cờ mở từ Nhật ký (Xem lại, Xem phân tích, Nhập PGN / FEN) – không phải ván đang đấu
+// (history.js đặt aiColor = 'none', practice = true, ratedDone = true; ván 2 người / ván tập Thư viện có ratedDone = false)
+const analysisBoard = () => mode === 'play' && aiColor === 'none' && practice && ratedDone;
 
 function renderSetup() {
   if (!$('botSetup')) return;
@@ -517,7 +528,8 @@ setInterval(() => {
 }, 100);
 
 // Thanh đánh giá: ước lượng nhanh bằng hàm đánh giá của ai.js (vật chất + vị trí, có xét chuỗi ăn quân).
-// Ẩn trong ván Online và khi học cờ (CSS) để không thành công cụ gợi ý.
+// Chỉ hiện khi XEM LẠI / PHÂN TÍCH ván đã xong (mọi chế độ, mọi người kể cả admin). Đang đánh (với máy, 2 người, Online,
+// Thư viện "Tập với máy") thì ẩn để không thành công cụ gợi ý; khi học cờ cũng ẩn (CSS).
 let evalKey = '';
 let lastEval = { g: null, key: '' }; // để bảng phân tích Stockfish vẽ lại thanh đánh giá khi có điểm mới
 function renderEval(g, key = '') {
@@ -527,10 +539,11 @@ function renderEval(g, key = '') {
   const puzzle = typeof Puzzles !== 'undefined' && Puzzles.isActive && Puzzles.isActive();
   bar.classList.toggle('off', !!puzzle); // đang giải câu đố: không lộ đáp án
   if (puzzle) { evalKey = ''; return; }
-  // Online: thanh chỉ hiện khi xem lại / phân tích ván đã xong (đang lùi xem các nước, Stockfish đang phân tích hoặc
-  // đã có bản phân tích). Ở sảnh chờ và trong lúc đang đánh thì ẩn (vẫn giữ chỗ để bàn cờ không co giãn).
-  const reviewing = mode !== 'online' || (engineOn() && engineState() === 'ok') // admin bật bảng phân tích: luôn hiện thanh
-    || (!Online.inGame() && game.history.length > 0 && (!isLiveView() || !!coachRun || !!activeReview()));
+  // Thanh chỉ hiện khi xem lại / phân tích ván đã xong (đang lùi xem các nước, Stockfish đang phân tích hoặc đã có bản
+  // phân tích). Ở sảnh chờ và trong lúc đang đánh thì ẩn với mọi người, kể cả admin (vẫn giữ chỗ để bàn cờ không co giãn).
+  // Bàn phân tích (ván mở từ Nhật ký): luôn hiện.
+  const over = mode === 'online' ? !Online.inGame() : !!playResult || game.isGameOver();
+  const reviewing = analysisBoard() || (over && game.history.length > 0 && (!isLiveView() || !!coachRun || !!activeReview()));
   bar.classList.toggle('concealed', !reviewing);
   if (!reviewing) { evalKey = ''; return; }
   const eng = engineEvalFor(g || game); // bảng phân tích Stockfish 19 đang chạy cho thế cờ này
@@ -1584,6 +1597,8 @@ function checkResult() {
     else if (Profile.isGuest()) note = 'Chế độ khách không tính Elo';
     else if (mode === 'play' && assisted) note = 'Ván có dùng Gợi ý / Đi lại nên không tính Elo';
     else if (mode === 'online' && Online.selfGame()) note = 'Ván với chính tài khoản của bạn nên không tính rank và Elo';
+    else if (typeof FairPlay !== 'undefined' && FairPlay.selfBanned()) note = 'Tài khoản đang bị khoá xếp hạng do vi phạm fair-play nên ván không tính Elo';
+    else if (mode === 'online' && typeof FairPlay !== 'undefined' && FairPlay.oppBanned(Online.oppUid())) note = 'Đối thủ đang bị khoá xếp hạng do vi phạm fair-play nên ván không tính rank và Elo';
     else if (game.history.length < MIN_RANKED_PLIES) note = mode === 'online' ? 'Ván quá ngắn nên không tính rank và Elo' : 'Ván quá ngắn nên không tính Elo';
     else change = mode === 'online' ? Profile.record(o.score, Online.oppElo()) : Profile.recordBot(o.score, BOT_ELO[gameLevel]);
     // Ván ghép trong contest: cộng điểm contest (thắng +2, hòa +1, thua 0)
@@ -2028,6 +2043,11 @@ function startCoach(histId) {
     ? `Online với ${(Online.player(opposite(human)) || {}).name || 'đối thủ'}`
     : practice ? 'Ván tập từ Thư viện' : !human ? '2 người' : `Máy ${LEVEL_NAME[gameLevel]}`;
   const run = coachRun = { progress: 0, report: null, done: false };
+  // Fair-play: chụp lại số liệu ván Online (đối thủ, thời gian suy nghĩ, PGN) để chấm nước đối thủ khi phân tích xong
+  let fpCtx = null;
+  if (mode === 'online' && typeof FairPlay !== 'undefined') {
+    try { const o = gameOutcome(); fpCtx = FairPlay.snapshot({ pgn: typeof gameToPGN === 'function' ? gameToPGN() : '', score: o ? o.score : null }); } catch {}
+  }
   const sansAtEnd = game.history.map(h => h.san).join(' '), fenAtEnd = game.startFen;
   setTimeout(() => renderEval(null, ''), 0); // bắt đầu phân tích: hiện thanh đánh giá (ván Online)
   Coach.analyse({
@@ -2037,6 +2057,7 @@ function startCoach(histId) {
     onProgress: f => { run.progress = f; if (coachRun === run) renderCoachResult(); },
   }).then(r => {
     run.report = r; run.done = true; run.failed = !r;
+    if (r && fpCtx) FairPlay.review(r, fpCtx).catch(() => {});
     if (r && r.review) {
       const { cls, evals, best, acc } = r.review;
       if (histId) GameHistory.update(histId, { ...(r.accuracy != null ? { acc: r.accuracy } : {}), rev: { cls, evals, best, acc } });
@@ -3586,7 +3607,9 @@ on('toolEval', () => {
   const btn = $('toolEval');
   if (btn) btn.classList.toggle('on', !hide);
   if (!hide) render();
-  if (typeof toast === 'function') toast(hide ? 'Ẩn thanh đánh giá' : 'Hiện thanh đánh giá');
+  // Đang đánh: thanh vẫn bị che (chỉ hiện khi xem lại / phân tích ván đã xong) – báo rõ để người chơi khỏi tưởng nút hỏng
+  const waiting = !hide && bar.classList.contains('concealed');
+  if (typeof toast === 'function') toast(hide ? 'Ẩn thanh đánh giá' : waiting ? 'Thanh đánh giá sẽ hiện khi xem lại / phân tích ván đã xong' : 'Hiện thanh đánh giá');
 });
 on('toolSkin', openSkinModal);
 on('skinBtn', openSkinModal);
@@ -4429,6 +4452,7 @@ async function openAdmin() {
   $('adminHintOwner').hidden = !owner;
   $('adminHintStaff').hidden = owner;
   openModal('adminModal');
+  if (!$('adminFair').hidden && typeof FairPlay !== 'undefined') FairPlay.renderAdmin($('adminFair')); // nút Tải lại ở tab Fair-play
   muteFormFor = null;
   $('adminSearch').value = '';
   $('adminMsg').className = 'admin-msg';
@@ -4651,6 +4675,8 @@ for (const b of document.querySelectorAll('#adminTabs button')) {
     for (const x of document.querySelectorAll('#adminTabs button')) x.classList.toggle('on', x === b);
     $('adminPlayers').hidden = b.dataset.tab !== 'players';
     $('adminAnnounce').hidden = b.dataset.tab !== 'announce';
+    $('adminFair').hidden = b.dataset.tab !== 'fair';
+    if (b.dataset.tab === 'fair' && typeof FairPlay !== 'undefined') FairPlay.renderAdmin($('adminFair'));
     if (b.dataset.tab === 'announce') { $('annMailRow').hidden = !Profile.remote; renderAnnounceAdmin(); }
   });
 }

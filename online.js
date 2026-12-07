@@ -61,6 +61,7 @@ const Online = (() => {
   let clk = null;          // { base, inc, w, b, turn, at }: giờ còn lại (ms); at = lúc bắt đầu đếm lượt hiện tại (0 = đang dừng)
   let clkTimer = null;
   const hooks = { fail: null };
+  let reported = '';       // uid đối thủ mình đã báo cáo gian lận (fair-play)
 
   function loadLib() {
     if (window.Peer) return Promise.resolve();
@@ -341,6 +342,9 @@ const Online = (() => {
     opp.exp = p.exp;
     opp.elo = p.elo;
     render();
+    if (typeof FairPlay !== 'undefined' && await FairPlay.isBanned(id) && opp.uid === id && state === 'playing') {
+      chat(null, 'Đối thủ này đang bị khoá xếp hạng do vi phạm fair-play: ván không tính Elo cho cả hai bên.');
+    }
   }
 
   // Sau khi vào ván mà vẫn chưa biết đối thủ là ai thì hỏi lại (tối đa 3 lần)
@@ -460,6 +464,7 @@ const Online = (() => {
     startHeartbeat();
     arbStart();
     startClock(tcv);
+    if (typeof FairPlay !== 'undefined') FairPlay.gameStart();
     if (!oppKnown) askWho();
     else if (again) sendHello(conn, false); // chơi lại: gửi Elo / exp vừa đổi sau ván trước để đối thủ tính đúng
     chat(null, `Bắt đầu ván mới – bạn cầm quân ${COLOR_NAME[color]}.` + (contestId ? ' Ván này tính điểm Contest.' : ''));
@@ -656,7 +661,10 @@ const Online = (() => {
         if (state !== 'playing' || game.turn === color || result || game.isGameOver()) return;
         const m = game.move({ from: d.from, to: d.to, promotion: d.promotion || undefined });
         if (!m) chat(null, 'Nhận được nước đi không hợp lệ từ đối thủ.');
-        else clockAfterMove(opposite(color), d.left);
+        else {
+          clockAfterMove(opposite(color), d.left);
+          if (typeof FairPlay !== 'undefined') FairPlay.oppMove(d.fp);
+        }
         offer = offer === 'draw' ? null : offer; // đối thủ đi tiếp coi như rút lời xin hòa
         sentDraw = false;                        // và coi như từ chối lời xin hòa của mình
         renderOffer();
@@ -1196,6 +1204,10 @@ const Online = (() => {
   // contest: null (tìm trận thường) hoặc { id, end } (tìm trận trong contest: tìm liên tục tới hết giờ contest)
   async function findMatch(contest = null) {
     if (state !== 'idle') return false;
+    if (typeof FairPlay !== 'undefined' && FairPlay.selfBanned()) {
+      info('Tài khoản của bạn đang bị khoá xếp hạng do vi phạm fair-play nên không tìm trận / thi contest được. Bạn vẫn có thể tạo phòng riêng chơi với bạn bè (không tính Elo).');
+      return false;
+    }
     if (contest && Date.now() >= contest.end) { info('Contest đã kết thúc.'); return false; }
     info('');
     const now = Date.now();
@@ -1352,7 +1364,8 @@ const Online = (() => {
   function sendMove(m) {
     clockAfterMove(color);
     if (offer === 'draw') { offer = null; renderOffer(); } // đi tiếp là từ chối: bên kia cũng đã huỷ lời xin hòa khi nhận nước này
-    send({ t: 'move', from: m.from, to: m.to, promotion: m.promotion || null, left: clk ? Math.round(clk[color]) : undefined });
+    const fp = typeof FairPlay !== 'undefined' ? FairPlay.myMove() : undefined; // số lần rời trang (fair-play)
+    send({ t: 'move', from: m.from, to: m.to, promotion: m.promotion || null, left: clk ? Math.round(clk[color]) : undefined, fp });
   }
 
   function status() {
@@ -1475,6 +1488,12 @@ const Online = (() => {
         btn.textContent = 'Mute chat đối thủ';
       }
     }
+    const rep = $('reportOpp');
+    if (rep) {
+      const show = state === 'playing' && !!opp.uid && Profile.remote && Profile.signedIn() && !Profile.isGuest() && opp.uid !== Profile.uid();
+      rep.hidden = !show;
+      if (!show || reported !== opp.uid) { rep.disabled = false; rep.textContent = 'Báo cáo gian lận'; }
+    }
     const input = $('chatInput');
     const form = $('chatForm');
     if (input && state === 'playing') {
@@ -1492,6 +1511,26 @@ const Online = (() => {
       if (form) form.classList.remove('chat-input-muted');
     }
   }
+
+  // Báo cáo đối thủ gian lận (fair-play): gửi kèm số liệu Stockfish của ván nếu đã phân tích xong
+  const reportBtn = $('reportOpp');
+  if (reportBtn) reportBtn.addEventListener('click', async () => {
+    if (typeof FairPlay === 'undefined' || !opp.uid || reported === opp.uid) return;
+    const note = prompt(`Báo cáo ${opp.name} gian lận?\nAdmin sẽ xem lại ván này bằng Stockfish. Mô tả ngắn (tuỳ chọn):`, 'Nghi dùng máy trợ giúp');
+    if (note === null) return;
+    reportBtn.disabled = true;
+    try {
+      await FairPlay.reportOpp(note.slice(0, 200));
+      reported = opp.uid;
+      reportBtn.textContent = 'Đã báo cáo';
+      chat(null, 'Đã gửi báo cáo cho admin. Cảm ơn bạn đã giúp giữ sân chơi công bằng.');
+    } catch (err) {
+      reportBtn.disabled = false;
+      chat(null, err.message === 'DENIED'
+        ? 'Chưa gửi được: mỗi người chỉ gửi một báo cáo mỗi 30 giây (hoặc luật Firebase chưa có mục fpReports).'
+        : err.message === 'SESSION' ? 'Cần đăng nhập để gửi báo cáo.' : 'Không gửi được báo cáo, thử lại sau.');
+    }
+  });
 
   const muteOppBtn = $('muteOpp');
   if (muteOppBtn) muteOppBtn.addEventListener('click', async () => {
@@ -1526,6 +1565,9 @@ const Online = (() => {
     startedAt: () => startedAt,
     onFail: f => { hooks.fail = f; },
     oppElo: () => opp.elo,
+    oppUid: () => opp.uid,
+    tc: () => tcValue,
+    note: text => chat(null, text), // dòng thông báo hệ thống trong khung chat (fair-play)
     selfGame: () => !!opp.uid && opp.uid === Profile.uid(), // cùng tài khoản ở hai tab / hai máy
     rematch: () => $('rematch').click(),
     // Còn "kết nối" cả trong 15 giây chờ đối thủ quay lại (để contest không vội ghép ván mới)

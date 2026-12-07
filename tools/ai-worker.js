@@ -12,14 +12,22 @@
  *     bảng tàn cuộc Lichess (≤ 7 quân), tra Wikipedia (lịch sử, kỳ thủ, giải đấu, ván cờ ngoài thư viện).
  *   Sửa COACH / TOOLS ở đây rồi Deploy lại là AI "học" thêm, không cần sửa web.
  *
- * Hai cách chạy mô hình (chọn một):
- *   A) Gemini API của Google: thêm secret GEMINI_API_KEY (lấy ở https://aistudio.google.com › Get API key).
- *      Mô hình mặc định gemini-3.5-flash-lite (có gói miễn phí); đổi bằng biến MODEL.
- *      Mức "suy nghĩ" để mặc định của mô hình (minimal, nhanh nhất); muốn kỹ hơn đặt biến THINKING = low / medium / high.
- *      Mô hình quá tải (HTTP 429 / 503) thì Worker tự thử lại rồi chuyển sang FALLBACK_MODEL
- *      (mặc định gemini-flash-lite-latest; đặt FALLBACK_MODEL = none để tắt).
- *   B) Workers AI của Cloudflare (không cần khoá Gemini): thêm binding Workers AI tên AI, không đặt GEMINI_API_KEY.
+ * Nguồn mô hình – Worker thử lần lượt, nguồn trước hỏng / hết hạn mức thì tự chuyển sang nguồn sau:
+ *   1) Gemini API của Google – tối đa 10 khoá (lấy ở https://aistudio.google.com › Get API key, nên tạo ở nhiều project /
+ *      nhiều tài khoản Google khác nhau vì hạn mức miễn phí tính theo project):
+ *        GEMINI_API_KEY, GEMINI_API_KEY_2, GEMINI_API_KEY_3 … GEMINI_API_KEY_10   (Secret; GEMINI_API_KEY_1 cũng được)
+ *      Hoặc dán nhiều khoá vào một secret GEMINI_API_KEYS, cách nhau dấu phẩy.
+ *      Mỗi lượt bắt đầu từ một khoá khác (chia đều tải). Khoá bị 429 (hết hạn mức) nghỉ 60 giây, khoá sai / bị khoá
+ *      (400 API_KEY_INVALID, 401, 403) nghỉ 10 phút, rồi Worker thử khoá kế tiếp.
+ *      Mô hình mặc định gemini-3.5-flash-lite; đổi bằng biến MODEL. THINKING = low / medium / high để suy nghĩ kỹ hơn.
+ *      Mọi khoá đều quá tải với MODEL thì thử FALLBACK_MODEL (mặc định gemini-flash-lite-latest; FALLBACK_MODEL = none để tắt).
+ *   2) Z.ai GLM (dự phòng khi mọi khoá Gemini đều không dùng được) – 2 khoá (lấy ở https://z.ai › API Keys):
+ *        ZAI_API_KEY_1, ZAI_API_KEY_2   (Secret; ZAI_API_KEY cũng được, hoặc ZAI_API_KEYS cách nhau dấu phẩy)
+ *      Mô hình mặc định glm-4.7-flash (miễn phí); đổi bằng biến ZAI_MODEL. Tài khoản Coding Plan thì đặt
+ *      ZAI_BASE = https://api.z.ai/api/coding/paas/v4
+ *   3) Workers AI của Cloudflare (dự phòng cuối, không cần khoá): Settings › Bindings › Add › Workers AI, tên biến AI.
  *      Mô hình mặc định @cf/zai-org/glm-4.7-flash; đổi bằng biến CF_MODEL.
+ *   Không có khoá nào và không có binding AI thì báo NO_MODEL. Mở địa chỉ Worker (GET) để xem số khoá đang nạp.
  *
  * Bảo vệ:
  *   • ALLOWED_ORIGINS: các địa chỉ web được gọi Worker, cách nhau dấu phẩy (ví dụ https://ten-ban.github.io).
@@ -32,8 +40,12 @@
  *   2. Edit code › xoá hết, dán toàn bộ file này › Deploy.
  *   3. Settings › Variables and Secrets:
  *        ALLOWED_ORIGINS = https://ten-ban.github.io   (Text; thêm ,http://localhost:8000 nếu chạy thử trên máy)
- *        GEMINI_API_KEY  = khoá Gemini API              (Secret) – cách A
- *      Hoặc cách B: Settings › Bindings › Add › Workers AI › tên biến AI.
+ *        GEMINI_API_KEY    = khoá Gemini số 1            (Secret)
+ *        GEMINI_API_KEY_2  = khoá Gemini số 2            (Secret)  … tới GEMINI_API_KEY_10
+ *        ZAI_API_KEY_1     = khoá Z.ai GLM số 1          (Secret)
+ *        ZAI_API_KEY_2     = khoá Z.ai GLM số 2          (Secret)
+ *      Nên thêm cả Settings › Bindings › Add › Workers AI › tên biến AI làm lớp dự phòng cuối.
+ *      Luôn chọn kiểu Secret cho khoá (không chọn Text), để khoá không hiện ra trong bảng điều khiển hay mã nguồn.
  *   4. Copy địa chỉ Worker (dạng https://royal-gambit-ai.ten-ban.workers.dev) dán vào aiApi trong config.js.
  *   Mở địa chỉ Worker trên trình duyệt: thấy {"ok":true,...} là đã chạy.
  */
@@ -168,14 +180,51 @@ const sseLine = o => 'data: ' + JSON.stringify(o) + '\n\n';
 let callSeq = 0;
 const callId = () => 'call_' + Date.now().toString(36) + '_' + (callSeq++).toString(36);
 
-// Workers AI: gọi một lần (không stream) rồi đổi thành luồng chung; hỗ trợ cả dạng { response, tool_calls } lẫn dạng OpenAI
-async function workersAI(env, messages, withTools) {
-  // bỏ trường sig (chỉ Gemini dùng) cho đúng dạng OpenAI
-  messages = messages.map(m => m.tool_calls ? { ...m, tool_calls: m.tool_calls.map(({ sig, ...c }) => c) } : m);
-  const r = await env.AI.run(env.CF_MODEL || '@cf/zai-org/glm-4.7-flash', { messages, max_tokens: MAX_TOKENS, temperature: 0.5, ...(withTools ? { tools: OPENAI_TOOLS } : {}) });
+// ---- Danh sách khoá API (nhiều khoá, xoay vòng) ----
+// Đọc các biến NAME, NAME_1 … NAME_<max> và NAME + 'S' (nhiều khoá cách nhau dấu phẩy); bỏ trùng, bỏ ô trống.
+function keyList(env, name, max) {
+  const out = [];
+  const add = v => { for (const k of String(v || '').split(/[\s,]+/)) if (k && !out.includes(k)) out.push(k); };
+  add(env[name]);
+  for (let i = 1; i <= max; i++) add(env[`${name}_${i}`]);
+  add(env[name + 'S']);
+  return out;
+}
+const geminiKeys = env => keyList(env, 'GEMINI_API_KEY', 10);
+const zaiKeys = env => keyList(env, 'ZAI_API_KEY', 2);
+
+// Khoá đang "nghỉ" (vừa hết hạn mức / sai khoá): { khoá: thời điểm được dùng lại }. Mỗi máy chủ Cloudflare nhớ riêng,
+// mất khi Worker khởi động lại – chỉ để đỡ gọi thừa, không ảnh hưởng đúng sai.
+const resting = new Map();
+const rest = (key, ms) => { resting.set(key, Date.now() + ms); if (resting.size > 200) resting.clear(); };
+const awake = key => (resting.get(key) || 0) <= Date.now();
+let turn = 0; // vòng xoay: mỗi lượt bắt đầu từ khoá kế tiếp để chia đều hạn mức
+// Thứ tự thử: khoá đang thức (bắt đầu từ vị trí xoay vòng), sau cùng thử lại đúng một khoá đang nghỉ
+// (biết đâu hạn mức đã hồi) – không thử cả loạt khoá đang nghỉ cho đỡ chậm trước khi sang nguồn dự phòng.
+function keyOrder(keys) {
+  if (!keys.length) return [];
+  const start = turn++ % keys.length;
+  const ring = keys.slice(start).concat(keys.slice(0, start));
+  return ring.filter(awake).concat(ring.filter(k => !awake(k)).slice(0, 1));
+}
+// Lỗi do chính khoá (sai, bị thu hồi, project bị khoá) chứ không do câu hỏi
+const keyProblem = (status, detail) => status === 401 || status === 403 || (status === 400 && /API_KEY|api key|apikey|FAILED_PRECONDITION/i.test(detail || ''));
+const upstreamError = async (res, src) => {
+  const e = new Error('UPSTREAM');
+  e.status = res.status;
+  e.src = src;
+  e.detail = (await res.text().catch(() => '')).slice(0, 300);
+  return e;
+};
+
+// Dạng OpenAI dùng chung cho Workers AI và Z.ai: bỏ trường sig (chỉ Gemini dùng)
+const openaiMessages = messages => messages.map(m => m.tool_calls ? { ...m, tool_calls: m.tool_calls.map(({ sig, ...c }) => c) } : m);
+
+// Đổi một câu trả lời trọn vẹn (không stream) dạng OpenAI / Workers AI thành luồng chung cho web
+function replyStream(r) {
   const msg = r && r.choices && r.choices[0] && r.choices[0].message;
-  const text = (msg && typeof msg.content === 'string' ? msg.content : '') || (typeof r.response === 'string' ? r.response : '');
-  const raw = (msg && msg.tool_calls) || r.tool_calls || [];
+  const text = (msg && typeof msg.content === 'string' ? msg.content : '') || (r && typeof r.response === 'string' ? r.response : '');
+  const raw = (msg && msg.tool_calls) || (r && r.tool_calls) || [];
   const tools = raw.map(c => {
     const f = c.function || c;
     const args = typeof f.arguments === 'string' ? f.arguments : JSON.stringify(f.arguments || {});
@@ -190,6 +239,43 @@ async function workersAI(env, messages, withTools) {
       ctl.close();
     },
   });
+}
+
+// Workers AI của Cloudflare: gọi một lần (không stream); hỗ trợ cả dạng { response, tool_calls } lẫn dạng OpenAI
+async function workersAI(env, messages, withTools) {
+  const r = await env.AI.run(env.CF_MODEL || '@cf/zai-org/glm-4.7-flash', { messages: openaiMessages(messages), max_tokens: MAX_TOKENS, temperature: 0.5, ...(withTools ? { tools: OPENAI_TOOLS } : {}) });
+  return replyStream(r);
+}
+
+// Z.ai GLM (API dạng OpenAI): thử lần lượt các khoá ZAI_API_KEY_1, ZAI_API_KEY_2. Gọi không stream cho chắc chắn
+// (lệnh gọi công cụ trả về trọn vẹn), rồi đổi thành luồng chung. Tắt "thinking" cho nhanh và đỡ tốn hạn mức.
+const ZAI_MODEL = 'glm-4.7-flash';
+async function zai(env, messages, withTools) {
+  const keys = zaiKeys(env);
+  const base = String(env.ZAI_BASE || 'https://api.z.ai/api/paas/v4').replace(/\/+$/, '');
+  const body = JSON.stringify({
+    model: env.ZAI_MODEL || ZAI_MODEL, messages: openaiMessages(messages), max_tokens: MAX_TOKENS, temperature: 0.5,
+    stream: false, thinking: { type: 'disabled' }, ...(withTools ? { tools: OPENAI_TOOLS, tool_choice: 'auto' } : {}),
+  });
+  let err = null;
+  for (const key of keyOrder(keys)) {
+    let res;
+    try {
+      res = await fetch(`${base}/chat/completions`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}`, 'Accept-Language': 'en-US,en' }, body });
+    } catch (e) { err = Object.assign(new Error('UPSTREAM'), { status: 0, src: 'zai', detail: String(e && e.message || e) }); continue; }
+    if (res.ok) {
+      const j = await res.json().catch(() => null);
+      if (j && j.choices) return replyStream(j);
+      err = Object.assign(new Error('UPSTREAM'), { status: 502, src: 'zai', detail: JSON.stringify(j || {}).slice(0, 300) });
+      continue;
+    }
+    const e = await upstreamError(res, 'zai');
+    if (keyProblem(e.status, e.detail)) rest(key, 600000);
+    else if (busy(e.status)) rest(key, 60000);
+    else if (e.status < 500) throw e; // lỗi do câu hỏi (400 sai tham số…): khoá khác cũng lỗi y vậy
+    err = e;
+  }
+  throw err || Object.assign(new Error('NO_KEY'), { status: 0 });
 }
 
 // Gemini API (Google): đổi hội thoại dạng OpenAI của web sang dạng Gemini, gọi streamGenerateContent (SSE) rồi đổi kết quả
@@ -257,32 +343,42 @@ function geminiBody(env, model, messages, withTools) {
   };
 }
 
-// Quá tải (HTTP 429 / 503): đợi rồi thử lại, vẫn quá tải thì sang mô hình dự phòng
+// Thử lần lượt các khoá Gemini với mô hình chính, rồi với mô hình dự phòng:
+//   • 429 (khoá hết hạn mức): khoá đó nghỉ 60 giây, thử ngay khoá kế tiếp.
+//   • Khoá sai / bị thu hồi / project chưa bật API (400 API_KEY…, 401, 403): khoá đó nghỉ 10 phút, thử khoá kế tiếp.
+//   • 500 / 503 / 504 (mô hình quá tải – mọi khoá như nhau): đợi chút thử thêm một khoá, vẫn lỗi thì sang mô hình dự phòng.
+//   • 404 (sai tên mô hình): sang mô hình dự phòng.  • Lỗi khác (400 do nội dung câu hỏi): báo lỗi ngay.
+// Hết cách thì ném lỗi; xử lý chính sẽ chuyển sang Z.ai GLM rồi Workers AI.
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const busy = s => s === 429 || s === 503;
 async function geminiFetch(env, messages, withTools) {
+  const keys = geminiKeys(env);
   const base = String(env.GEMINI_BASE || 'https://generativelanguage.googleapis.com/v1beta').replace(/\/+$/, '');
   const main = env.MODEL || GEMINI_MODEL;
   const fb = env.FALLBACK_MODEL === 'none' ? '' : env.FALLBACK_MODEL || 'gemini-flash-lite-latest';
-  const plan = [[main, 0], [main, 1200], ...(fb && fb !== main ? [[fb, 300], [fb, 1500]] : [])];
+  const models = [main, ...(fb && fb !== main ? [fb] : [])];
   let err = null;
-  for (const [model, wait] of plan) {
-    if (wait) await sleep(wait);
-    const res = await fetch(`${base}/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
-      body: JSON.stringify(geminiBody(env, model, messages, withTools)),
-    });
-    if (res.ok) return res;
-    const e = new Error('UPSTREAM');
-    e.status = res.status;
-    e.detail = (await res.text()).slice(0, 300);
-    // Lỗi khác quá tải (sai khoá, sai tên mô hình…): báo ngay; mô hình dự phòng không dùng được thì giữ lỗi quá tải ban đầu
-    if (!busy(res.status) && model === main) throw e;
-    if (!err || model === main) err = e;
-    if (!busy(res.status) && model !== main) break;
+  for (const model of models) {
+    const body = JSON.stringify(geminiBody(env, model, messages, withTools));
+    let overloaded = 0;
+    for (const key of keyOrder(keys)) {
+      let res;
+      try {
+        res = await fetch(`${base}/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, body,
+        });
+      } catch (x) { err = err || Object.assign(new Error('UPSTREAM'), { status: 0, src: 'gemini', detail: String(x && x.message || x) }); continue; }
+      if (res.ok) return res;
+      const e = await upstreamError(res, 'gemini');
+      if (!err || model === main) err = e;
+      if (keyProblem(e.status, e.detail)) { rest(key, 600000); continue; }
+      if (e.status === 429) { rest(key, 60000); continue; }
+      if (e.status >= 500) { if (++overloaded >= 2) break; await sleep(800); continue; }
+      if (e.status === 404) break;
+      throw e;
+    }
   }
-  throw err;
+  throw err || Object.assign(new Error('NO_KEY'), { status: 0 });
 }
 
 async function gemini(env, messages, withTools) {
@@ -332,7 +428,18 @@ export default {
     const okOrigin = allowed.includes(origin);
     if (request.method === 'OPTIONS') return new Response(null, { status: okOrigin ? 204 : 403, headers: okOrigin ? cors(origin) : {} });
     if (request.method === 'GET') {
-      return json({ ok: true, app: 'royal-gambit-ai', model: env.GEMINI_API_KEY ? env.MODEL || GEMINI_MODEL : env.AI ? env.CF_MODEL || '@cf/zai-org/glm-4.7-flash' : null, tools: [...TOOL_NAMES] }, 200, okOrigin ? origin : '');
+      // Chỉ báo số khoá đã nạp, không bao giờ trả khoá
+      const g = geminiKeys(env), z = zaiKeys(env);
+      return json({
+        ok: true, app: 'royal-gambit-ai',
+        model: g.length ? env.MODEL || GEMINI_MODEL : z.length ? env.ZAI_MODEL || ZAI_MODEL : env.AI ? env.CF_MODEL || '@cf/zai-org/glm-4.7-flash' : null,
+        sources: {
+          gemini: { keys: g.length, resting: g.filter(k => !awake(k)).length },
+          zai: { keys: z.length, resting: z.filter(k => !awake(k)).length, model: env.ZAI_MODEL || ZAI_MODEL },
+          workersAI: !!env.AI,
+        },
+        tools: [...TOOL_NAMES],
+      }, 200, okOrigin ? origin : '');
     }
     if (request.method !== 'POST') return json({ error: 'METHOD' }, 405);
     if (!okOrigin) return json({ error: 'ORIGIN' }, 403);
@@ -347,19 +454,32 @@ export default {
     if (!messages) return json({ error: 'BAD' }, 400, origin);
     const withTools = !(body && body.final); // lượt cuối: buộc trả lời bằng chữ
 
-    let stream;
-    try {
-      if (env.GEMINI_API_KEY) stream = await gemini(env, messages, withTools);
-      else if (env.AI) stream = await workersAI(env, messages, withTools);
-      else return json({ error: 'NO_MODEL' }, 500, origin);
-    } catch (e) {
-      console.error('AI', e.status, e.message, e.detail || '');
-      // Kèm mã lỗi của nhà cung cấp để chủ web tìm nguyên nhân (không chứa khoá API).
+    // Gemini (xoay vòng tối đa 10 khoá) → Z.ai GLM (2 khoá) → Workers AI: nguồn trước hỏng hết thì sang nguồn sau
+    const sources = [];
+    if (geminiKeys(env).length) sources.push(gemini);
+    if (zaiKeys(env).length) sources.push(zai);
+    if (env.AI) sources.push(workersAI);
+    if (!sources.length) return json({ error: 'NO_MODEL' }, 500, origin);
+
+    let stream = null;
+    const errs = [];
+    for (const run of sources) {
+      try { stream = await run(env, messages, withTools); break; }
+      catch (e) { console.error('AI', run.name, e.status, e.message, e.detail || ''); errs.push(e); }
+    }
+    if (!stream) {
+      // Kèm mã lỗi của từng nhà cung cấp để chủ web tìm nguyên nhân (không chứa khoá API).
       // Gemini: 400 INVALID_ARGUMENT = sai tham số / sai khoá, 400 FAILED_PRECONDITION = vùng chưa hỗ trợ gói miễn phí, 403 PERMISSION_DENIED = khoá không có quyền,
       // 404 NOT_FOUND = sai tên mô hình, 429 RESOURCE_EXHAUSTED = vượt hạn mức, 503 UNAVAILABLE = mô hình quá tải.
-      let detail = '';
-      try { let j = JSON.parse(e.detail || '{}'); if (Array.isArray(j)) j = j[0] || {}; detail = j.error ? `${j.error.status || j.error.code || ''} ${j.error.message || ''}`.trim() : ''; } catch { detail = String(e.detail || '').slice(0, 160); }
-      return json({ error: busy(e.status) ? 'BUSY' : 'UPSTREAM', status: e.status || 0, detail }, busy(e.status) ? 429 : 502, origin);
+      // Z.ai: 401 = sai khoá, 429 = hết hạn mức / hết số dư (mã 1113), 400 mã 1211 = sai tên mô hình.
+      const brief = e => {
+        try { let j = JSON.parse(e.detail || '{}'); if (Array.isArray(j)) j = j[0] || {}; return j.error ? `${j.error.status || j.error.code || ''} ${j.error.message || ''}`.trim() : ''; }
+        catch { return String(e.detail || e.message || '').slice(0, 160); }
+      };
+      const detail = errs.map(e => `${e.src || 'workers-ai'} ${e.status || ''}: ${brief(e)}`.trim()).join(' | ').slice(0, 600);
+      const allBusy = errs.length > 0 && errs.every(e => busy(e.status));
+      const first = errs[0] || {};
+      return json({ error: allBusy ? 'BUSY' : 'UPSTREAM', status: first.status || 0, detail }, allBusy ? 429 : 502, origin);
     }
     return new Response(stream, { headers: { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-store', ...cors(origin) } });
   },

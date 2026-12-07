@@ -5845,3 +5845,38 @@ body:is([data-board="neon"], [data-board="cosmos"], [data-board="lava"], [data-b
   .frame-tile { transition: none; }
 }
 
+
+/* ---------------- Fair-play (fairplay.js) ---------------- */
+/* Tab khác đang có ván Online: che toàn bộ tab này */
+.fp-lock { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 24px;
+  background: #0a0a09e6; backdrop-filter: blur(8px); }
+.fp-lock[hidden] { display: none; }
+.fp-lock-box { max-width: 420px; text-align: center; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 28px 24px; box-shadow: 0 20px 60px #000a; }
+.fp-lock-box .big-ic { width: 44px; height: 44px; color: var(--gold); }
+.fp-lock-box h2 { margin: 10px 0 8px; font-size: 1.2rem; }
+.fp-lock-box p { margin: 0; color: var(--muted); line-height: 1.5; }
+.report-opp:hover { color: var(--gold); }
+
+/* Bảng quản trị › Fair-play */
+#adminFair { display: flex; flex-direction: column; gap: 10px; }
+#adminFair[hidden] { display: none; }
+.fp-list { display: flex; flex-direction: column; gap: 10px; }
+.fp-row { background: var(--panel-2); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+.fp-row.banned { opacity: 0.75; }
+.fp-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.fp-head small { color: var(--muted); flex-basis: 100%; }
+.fp-lv { font-size: 0.72rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--panel-3); color: var(--muted); }
+.fp-lv.high { background: #e2533f33; color: var(--danger); }
+.fp-lv.medium { background: #f5b83d2e; color: var(--gold); }
+.fp-lv.low { background: #81b64c26; color: var(--accent); }
+.fp-lv.banned { background: var(--danger); color: #fff; }
+.fp-ban { margin: 0; font-size: 0.85rem; }
+.fp-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.fp-actions button { padding: 6px 12px; font-size: 0.85rem; }
+.fp-detail { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--line); padding-top: 8px; }
+.fp-detail[hidden] { display: none; }
+.fp-rep { display: flex; flex-direction: column; gap: 4px; font-size: 0.88rem; }
+.fp-rep small { color: var(--muted); line-height: 1.45; }
+.fp-rep p { margin: 0; }
+.fp-rep button { align-self: flex-start; padding: 4px 10px; font-size: 0.8rem; }
