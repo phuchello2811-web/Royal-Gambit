@@ -5941,7 +5941,8 @@ body:is([data-board="neon"], [data-board="cosmos"], [data-board="lava"], [data-b
 .drill-last-score b { color: #fff; font-size: 1.8rem; }
 .drill-last-score small { color: #8b8987; font-size: 0.7rem; }
 .drill-last-main { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.drill-last-main b { color: #fff; font-size: 0.9rem; }
+.drill-last-main b { display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; row-gap: 2px; color: #fff; font-size: 0.9rem; }
+.drill-last-main b .drill-rec { margin-right: 0; }
 .drill-last-main small { color: #8b8987; font-size: 0.76rem; }
 .drill-log, .rush-log { display: flex; flex-wrap: wrap; gap: 3px; }
 .drill-log i, .rush-log i { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 4px; font-size: 0.66rem; font-style: normal; font-weight: 900; }
@@ -6087,6 +6088,7 @@ body:is([data-board="neon"], [data-board="cosmos"], [data-board="lava"], [data-b
 @media (max-width: 480px) {
   .vx-seg button small { display: none; }
   .vx-row { flex-wrap: wrap; }
+  .vx-seg.mini { flex: 1 1 100%; }
   .vx-hud { grid-template-columns: 64px minmax(0, 1fr) 64px; }
   .vs-target { font-size: 2rem; }
 }
