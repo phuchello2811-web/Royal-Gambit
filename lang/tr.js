@@ -3154,5 +3154,15 @@ I18N.addPack('tr', {
   "b2mxw5": "{0} sana meydan okuyor!",
   "ns1fcx": "Ev sahibi {0}",
   "1vcjmbn": "Artık {0} ile arkadaşsın",
-  "1l9ru4p": "{0} meydan okumayı kabul etmedi."
+  "1l9ru4p": "{0} meydan okumayı kabul etmedi.",
+  "12dmno": "Söylenen kareye tıkla",
+  "oi4tbz": "Vurgulanan karenin adını seç",
+  "10he0fx": "Kalan süre",
+  "v8j4yt": "Bulunacak kare burada görünür",
+  "vnxovl": "Site bir kareyi söyler (örneğin e4); tahtada o kareye tıkla.",
+  "xhwne6": "Site bir kareyi vurgular; adını seç (1–4 tuşları).",
+  "186wx64": "Rekor",
+  "4u1nu1": "En uzun seri",
+  "o9vorn": "Yanlış tıklama",
+  "1evrebh": "Buradaki tüm bulmacaları çözdünüz!"
 });

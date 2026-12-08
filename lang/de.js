@@ -3154,5 +3154,15 @@ I18N.addPack('de', {
   "b2mxw5": "{0} fordert dich heraus!",
   "ns1fcx": "Gastgeber {0}",
   "1vcjmbn": "Du bist jetzt mit {0} befreundet",
-  "1l9ru4p": "{0} hat die Herausforderung nicht angenommen."
+  "1l9ru4p": "{0} hat die Herausforderung nicht angenommen.",
+  "12dmno": "Klicke auf das genannte Feld",
+  "oi4tbz": "Benenne das markierte Feld",
+  "10he0fx": "Verbleibende Zeit",
+  "v8j4yt": "Hier erscheint das gesuchte Feld",
+  "vnxovl": "Die Seite nennt ein Feld (zum Beispiel e4); klicke auf dieses Feld auf dem Brett.",
+  "xhwne6": "Die Seite markiert ein Feld; wähle seinen Namen (Tasten 1–4).",
+  "186wx64": "Rekord",
+  "4u1nu1": "Längste Serie",
+  "o9vorn": "Fehlklicks",
+  "1evrebh": "Du hast hier alle Puzzles gelöst!"
 });

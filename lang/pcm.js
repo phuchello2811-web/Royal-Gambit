@@ -3154,5 +3154,15 @@ I18N.addPack('pcm', {
   "b2mxw5": "{0} dey challenge you!",
   "ns1fcx": "Host {0}",
   "1vcjmbn": "You and {0} don be friends",
-  "1l9ru4p": "{0} no accept the challenge."
+  "1l9ru4p": "{0} no accept the challenge.",
+  "12dmno": "Click di square wey dem call",
+  "oi4tbz": "Talk di name of di square wey dey shine",
+  "10he0fx": "Time wey remain",
+  "v8j4yt": "Di square wey you go find go show here",
+  "vnxovl": "Di site go call one square (like e4); click dat square for di board.",
+  "xhwne6": "Di site go make one square shine; choose im name (keys 1–4).",
+  "186wx64": "Record",
+  "4u1nu1": "Longest correct streak",
+  "o9vorn": "Wrong clicks",
+  "1evrebh": "You don solve every puzzle for here!"
 });

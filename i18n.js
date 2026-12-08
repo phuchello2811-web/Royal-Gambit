@@ -28,7 +28,7 @@ const I18N = (() => {
     fr: 'tiếng Pháp', bn: 'tiếng Bengal', pt: 'tiếng Bồ Đào Nha', ru: 'tiếng Nga', id: 'tiếng Indonesia',
     ur: 'tiếng Urdu', de: 'tiếng Đức', ja: 'tiếng Nhật', pcm: 'tiếng Pidgin Nigeria', mr: 'tiếng Marathi',
     te: 'tiếng Telugu', sw: 'tiếng Swahili', ha: 'tiếng Hausa (chữ Latinh)', tr: 'tiếng Thổ Nhĩ Kỳ', pnb: 'tiếng Punjabi Tây (chữ Shahmukhi)' };
-  const PACK_V = 4;     // đổi khi sửa các tệp lang/*.js
+  const PACK_V = 6;     // đổi khi sửa các tệp lang/*.js
   const PACKS = {};     // mã ngôn ngữ → { mã băm câu tiếng Anh: bản dịch }
   let lang = 'vi';
   try { const s = localStorage.getItem(KEY); if (CODES.includes(s)) lang = s; } catch {}
@@ -780,6 +780,10 @@ const I18N = (() => {
     "Nhận lời": "Accept", "Bạn bè": "Friends", "bạn bè · thách đấu trực tiếp": "friends · direct challenge",
     "Mời chơi một ván": "Invite to a game", "Chỉ thách đấu được bạn đang online": "You can only challenge friends who are online", "Chỉ thách đấu được khi bạn ấy đang online": "You can only challenge them while they are online",
     "Lời thách đấu đã hết hạn.": "The challenge has expired.", "cầm Trắng": "plays White", "cầm Đen": "plays Black",
+    // ----- Giao diện mới: Luyện toạ độ, Câu đố -----
+    "Bấm ô được gọi tên": "Click the named square", "Chọn tên ô được tô": "Name the highlighted square", "Thời gian còn lại": "Time left",
+    "Ô cần tìm sẽ hiện ở đây": "The square to find appears here", "Web gọi tên một ô (ví dụ e4), bạn bấm đúng ô đó trên bàn cờ.": "The site names a square (for example e4); click that square on the board.",
+    "Web tô sáng một ô, bạn chọn đúng tên ô (phím 1–4).": "The site highlights a square; pick its name (keys 1–4).", "Kỷ lục": "Record", "Chuỗi đúng dài nhất": "Longest streak", "Lần bấm sai": "Wrong clicks", "Bạn đã giải hết các câu ở mục này!": "You have solved every puzzle here!",
   };
 
   // Mẫu câu có biến: [tiếng Việt, tiếng Anh], {0} {1}… là phần thay đổi
