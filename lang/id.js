@@ -3155,5 +3155,15 @@ I18N.addPack('id', {
   "b2mxw5": "{0} menantangmu!",
   "ns1fcx": "Tuan rumah {0}",
   "1vcjmbn": "Sekarang kamu berteman dengan {0}",
-  "1l9ru4p": "{0} tidak menerima tantangan."
+  "1l9ru4p": "{0} tidak menerima tantangan.",
+  "12dmno": "Klik petak yang disebut",
+  "oi4tbz": "Sebutkan nama petak yang disorot",
+  "10he0fx": "Sisa waktu",
+  "v8j4yt": "Petak yang harus dicari muncul di sini",
+  "vnxovl": "Situs menyebut satu petak (misalnya e4); klik petak itu di papan.",
+  "xhwne6": "Situs menyorot satu petak; pilih namanya (tombol 1–4).",
+  "186wx64": "Rekor",
+  "4u1nu1": "Rangkaian benar terpanjang",
+  "o9vorn": "Klik salah",
+  "1evrebh": "Anda sudah memecahkan semua teka-teki di sini!"
 });

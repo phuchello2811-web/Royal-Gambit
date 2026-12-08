@@ -237,7 +237,7 @@ const Puzzles = (() => {
       list.forEach(p => grid.appendChild(card(p, s)));
       wrap.appendChild(sec);
     }
-    if (!shown) wrap.innerHTML = '<p class="pz-all-done">🎉 Bạn đã giải hết các câu ở mục này!</p>';
+    if (!shown) wrap.innerHTML = '<p class="pz-all-done"><svg class="ic"><use href="#i-trophy"/></svg>Bạn đã giải hết các câu ở mục này!</p>';
   }
 
   // Chế độ người chơi đã chọn (đấu máy / 2 người) trước khi vào câu đố: trả lại khi thoát câu đố,

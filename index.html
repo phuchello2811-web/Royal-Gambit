@@ -37,7 +37,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Cinzel:wght@600;700&family=Cinzel+Decorative:wght@700;900&display=swap">
-  <link rel="stylesheet" href="style.css?v=105">
+  <link rel="stylesheet" href="style.css?v=108">
   <link rel="stylesheet" href="lang/rtl.css?v=1">
 </head>
 <body data-mode="play" data-board="green" data-pieces="default">
@@ -999,13 +999,13 @@
   <div id="puzzleModal" class="modal" hidden>
     <div class="modal-box puzzle-box">
       <button class="modal-close" data-close title="Đóng"><svg class="ic"><use href="#i-close"/></svg></button>
-      <div class="rank-head">
-        <svg class="ic big-ic"><use href="#i-puzzle"/></svg>
-        <div>
+      <header class="pz-head">
+        <span class="pz-emblem" aria-hidden="true"><svg viewBox="0 0 64 64"><defs><linearGradient id="pzEmb" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9fd15f"/><stop offset="1" stop-color="#4f8a2b"/></linearGradient></defs><rect x="4" y="4" width="56" height="56" rx="16" fill="#81b64c1f" stroke="#81b64c66"/><path d="M12 40h10v10H12zM32 40h10v10H32zM22 30h10v10H22zM42 30h10v10H42z" fill="#81b64c26"/><path d="M24 48h18l-2-5c-1.5-3 3.5-6 3.5-12 0-8-6-14-14-14-3 0-4 2-4 2l-6 6c-1.5 1.5-1 4 1 4.5l4-1 3 1-7 9c-1.5 2-1 5 1 6Z" fill="url(#pzEmb)" stroke="#e9f7d6" stroke-width="1.4" stroke-linejoin="round"/><circle cx="31" cy="24" r="1.7" fill="#1f2a14"/><path d="M46 10l1.6 3.3 3.6.5-2.6 2.5.6 3.6-3.2-1.7-3.2 1.7.6-3.6-2.6-2.5 3.6-.5Z" fill="#f5c03d"/></svg></span>
+        <div class="pz-head-text">
           <h2>Câu đố chiến thuật</h2>
           <p class="muted">Mate ngắn, đòn chĩa, xiên, chiếu mở — luyện mắt cờ</p>
         </div>
-      </div>
+      </header>
       <div id="puzzleList" class="puzzle-list"></div>
     </div>
   </div>
@@ -1017,22 +1017,43 @@
   <div id="visionModal" class="modal" hidden>
     <div class="modal-box vision-box">
       <button class="modal-close" data-close title="Đóng"><svg class="ic"><use href="#i-close"/></svg></button>
-      <div class="rank-head">
-        <svg class="ic big-ic"><use href="#i-eye"/></svg>
-        <div>
-          <h2>Luyện toạ độ</h2>
-          <p class="muted">30 giây · càng nhiều ô đúng càng tốt</p>
+      <header class="vx-head">
+        <span class="vx-logo" aria-hidden="true"><svg viewBox="0 0 48 48"><rect x="4" y="4" width="40" height="40" rx="8" fill="#5aa9ff1f" stroke="#8cc0ff66"/><path d="M12 12h8v8h-8zM28 12h8v8h-8zM20 20h8v8h-8zM12 28h8v8h-8zM28 28h8v8h-8z" fill="#8cc0ff33"/><circle cx="24" cy="24" r="9" fill="none" stroke="#8cc0ff" stroke-width="2.4"/><path d="M24 10v6M24 32v6M10 24h6M32 24h6" stroke="#8cc0ff" stroke-width="2.4" stroke-linecap="round"/><circle cx="24" cy="24" r="2.4" fill="#f5c03d"/></svg></span>
+        <div><h2>Luyện toạ độ</h2><p class="muted">30 giây · nhớ tên từng ô để đọc ván và ghi biên bản nhanh hơn</p></div>
+      </header>
+      <div class="vx-opts">
+        <select id="vsKind" class="vx-src" aria-label="Kiểu luyện" tabindex="-1"><option value="vf">Tìm ô (bấm ô được gọi tên)</option><option value="vn">Đọc ô (chọn tên ô được tô)</option></select>
+        <div class="vx-seg" data-for="vsKind" role="radiogroup" aria-label="Kiểu luyện">
+          <button type="button" data-v="vf"><svg class="ic"><use href="#i-target"/></svg><span><b>Tìm ô</b><small>Bấm ô được gọi tên</small></span></button>
+          <button type="button" data-v="vn"><svg class="ic"><use href="#i-eye"/></svg><span><b>Đọc ô</b><small>Chọn tên ô được tô</small></span></button>
+        </div>
+        <div class="vx-row">
+          <select id="vsSide" class="vx-src" aria-label="Hướng bàn cờ" tabindex="-1"><option value="w">Nhìn từ phía Trắng</option><option value="b">Nhìn từ phía Đen</option><option value="r">Ngẫu nhiên</option></select>
+          <div class="vx-seg mini" data-for="vsSide" role="radiogroup" aria-label="Hướng bàn cờ">
+            <button type="button" data-v="w"><span class="pz-side w"></span>Trắng</button>
+            <button type="button" data-v="b"><span class="pz-side b"></span>Đen</button>
+            <button type="button" data-v="r"><svg class="ic"><use href="#i-refresh"/></svg>Ngẫu nhiên</button>
+          </div>
+          <label class="vx-switch"><input id="vsCoords" type="checkbox"><span class="vx-knob" aria-hidden="true"></span>Hiện toạ độ</label>
         </div>
       </div>
-      <div class="vs-opts">
-        <select id="vsKind" aria-label="Kiểu luyện"><option value="vf">Tìm ô (bấm ô được gọi tên)</option><option value="vn">Đọc ô (chọn tên ô được tô)</option></select>
-        <select id="vsSide" aria-label="Hướng bàn cờ"><option value="w">Nhìn từ phía Trắng</option><option value="b">Nhìn từ phía Đen</option><option value="r">Ngẫu nhiên</option></select>
-        <label class="check-line"><input id="vsCoords" type="checkbox"> Hiện toạ độ</label>
+      <div class="vx-hud">
+        <div class="vx-score"><b id="vsScore">0</b><small>ô đúng</small></div>
+        <div class="vx-prompt"><span id="vsPrompt" class="vs-prompt"></span><span id="vsStreak" class="vx-streak" hidden></span></div>
+        <div class="vx-timer" aria-label="Thời gian còn lại">
+          <svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="20" class="track"/><circle id="vsRing" cx="24" cy="24" r="20" class="fill" transform="rotate(-90 24 24)"/></svg>
+          <b id="vsClock">0:30</b>
+        </div>
       </div>
-      <div class="vs-bar"><span class="vs-score"><b id="vsScore">0</b> ô đúng</span><span id="vsPrompt" class="vs-prompt"></span><b id="vsClock" class="vs-clock">0:30</b></div>
-      <div id="vsBoard" class="vs-board"></div>
+      <div class="vx-stage">
+        <div id="vsBoard" class="vs-board"></div>
+        <div id="vsOverlay" class="vx-over">
+          <div id="vsOverBody" class="vx-over-body"></div>
+          <button id="vsStart" type="button" class="primary vx-go"><svg class="ic"><use href="#i-play"/></svg><span>Bắt đầu</span></button>
+          <span id="vsBest" class="vx-best"></span>
+        </div>
+      </div>
       <div id="vsChoices" class="vs-choices" hidden></div>
-      <div class="vs-foot"><span id="vsBest" class="muted"></span><button id="vsStart" type="button" class="primary">Bắt đầu</button></div>
     </div>
   </div>
 
@@ -1551,7 +1572,7 @@
       d.textContent = 'Lỗi: ' + e.message + (e.filename ? ' (' + e.filename.split('/').pop().split('?')[0] + ':' + e.lineno + ')' : '');
     });
   </script>
-  <script src="i18n.js?v=66"></script>
+  <script src="i18n.js?v=68"></script>
   <script src="chess.js?v=16"></script>
   <script src="ai.js?v=13"></script>
   <script src="engine.js?v=10"></script>
@@ -1566,8 +1587,8 @@
   <script src="fairplay.js?v=1"></script>
   <script src="library.js?v=10"></script>
   <script src="coach.js?v=6"></script>
-  <script src="puzzles.js?v=12"></script>
-  <script src="drills.js?v=1"></script>
+  <script src="puzzles.js?v=13"></script>
+  <script src="drills.js?v=3"></script>
   <script src="friends.js?v=1"></script>
   <script src="history.js?v=14"></script>
   <script src="openings.js?v=5"></script>

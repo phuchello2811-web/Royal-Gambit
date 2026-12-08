@@ -3154,5 +3154,15 @@ I18N.addPack('ha', {
   "b2mxw5": "{0} yana ƙalubalantar ka!",
   "ns1fcx": "Mai ɗaki {0}",
   "1vcjmbn": "Yanzu kai da {0} abokai ne",
-  "1l9ru4p": "{0} bai karɓi ƙalubalen ba."
+  "1l9ru4p": "{0} bai karɓi ƙalubalen ba.",
+  "12dmno": "Danna murabba'in da aka ambata",
+  "oi4tbz": "Faɗi sunan murabba'in da ke haske",
+  "10he0fx": "Sauran lokaci",
+  "v8j4yt": "Murabba'in da za a nema zai bayyana a nan",
+  "vnxovl": "Shafin zai ambaci murabba'i (misali e4); danna wannan murabba'in a kan allo.",
+  "xhwne6": "Shafin zai haskaka murabba'i; zaɓi sunansa (maɓallai 1–4).",
+  "186wx64": "Tarihi",
+  "4u1nu1": "Mafi tsawon jerin daidai",
+  "o9vorn": "Dannawar kuskure",
+  "1evrebh": "Ka warware duk wasanin kwakwalwa na nan!"
 });

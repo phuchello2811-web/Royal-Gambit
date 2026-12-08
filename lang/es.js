@@ -3155,5 +3155,15 @@ I18N.addPack('es', {
   "b2mxw5": "¡{0} te desafía!",
   "ns1fcx": "Anfitrión: {0}",
   "1vcjmbn": "Ahora eres amigo de {0}",
-  "1l9ru4p": "{0} no aceptó el desafío."
+  "1l9ru4p": "{0} no aceptó el desafío.",
+  "12dmno": "Haz clic en la casilla nombrada",
+  "oi4tbz": "Nombra la casilla resaltada",
+  "10he0fx": "Tiempo restante",
+  "v8j4yt": "Aquí aparece la casilla que debes encontrar",
+  "vnxovl": "La web nombra una casilla (por ejemplo e4); haz clic en ella en el tablero.",
+  "xhwne6": "La web resalta una casilla; elige su nombre (teclas 1–4).",
+  "186wx64": "Récord",
+  "4u1nu1": "Racha más larga",
+  "o9vorn": "Clics erróneos",
+  "1evrebh": "¡Has resuelto todos los problemas de aquí!"
 });

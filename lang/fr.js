@@ -3155,5 +3155,15 @@ I18N.addPack('fr', {
   "b2mxw5": "{0} vous défie !",
   "ns1fcx": "Hôte : {0}",
   "1vcjmbn": "Vous êtes maintenant ami avec {0}",
-  "1l9ru4p": "{0} n’a pas accepté le défi."
+  "1l9ru4p": "{0} n’a pas accepté le défi.",
+  "12dmno": "Cliquez sur la case nommée",
+  "oi4tbz": "Nommez la case en surbrillance",
+  "10he0fx": "Temps restant",
+  "v8j4yt": "La case à trouver s’affiche ici",
+  "vnxovl": "Le site nomme une case (par exemple e4) ; cliquez sur cette case sur l’échiquier.",
+  "xhwne6": "Le site met une case en surbrillance ; choisissez son nom (touches 1–4).",
+  "186wx64": "Record",
+  "4u1nu1": "Plus longue série",
+  "o9vorn": "Clics erronés",
+  "1evrebh": "Vous avez résolu tous les problèmes ici !"
 });

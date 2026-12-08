@@ -3155,5 +3155,15 @@ I18N.addPack('pt', {
   "b2mxw5": "{0} desafiou você!",
   "ns1fcx": "Anfitrião: {0}",
   "1vcjmbn": "Agora você é amigo de {0}",
-  "1l9ru4p": "{0} não aceitou o desafio."
+  "1l9ru4p": "{0} não aceitou o desafio.",
+  "12dmno": "Clique na casa indicada",
+  "oi4tbz": "Diga o nome da casa destacada",
+  "10he0fx": "Tempo restante",
+  "v8j4yt": "A casa a encontrar aparece aqui",
+  "vnxovl": "O site diz o nome de uma casa (por exemplo e4); clique nessa casa no tabuleiro.",
+  "xhwne6": "O site destaca uma casa; escolha o nome dela (teclas 1–4).",
+  "186wx64": "Recorde",
+  "4u1nu1": "Maior sequência",
+  "o9vorn": "Cliques errados",
+  "1evrebh": "Você resolveu todos os problemas daqui!"
 });

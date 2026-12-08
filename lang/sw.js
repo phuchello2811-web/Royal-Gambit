@@ -3154,5 +3154,15 @@ I18N.addPack('sw', {
   "b2mxw5": "{0} anakupa changamoto!",
   "ns1fcx": "Mwenyeji {0}",
   "1vcjmbn": "Sasa wewe ni rafiki wa {0}",
-  "1l9ru4p": "{0} hakukubali changamoto."
+  "1l9ru4p": "{0} hakukubali changamoto.",
+  "12dmno": "Bofya mraba uliotajwa",
+  "oi4tbz": "Taja jina la mraba uliowashwa",
+  "10he0fx": "Muda uliobaki",
+  "v8j4yt": "Mraba wa kutafuta utaonekana hapa",
+  "vnxovl": "Tovuti inataja mraba (kwa mfano e4); bofya mraba huo ubaoni.",
+  "xhwne6": "Tovuti inawasha mraba; chagua jina lake (vitufe 1–4).",
+  "186wx64": "Rekodi",
+  "4u1nu1": "Mfululizo mrefu zaidi",
+  "o9vorn": "Mibofyo isiyo sahihi",
+  "1evrebh": "Umetatua kila fumbo hapa!"
 });
